@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="G0231: Basement Escape — a 2D horror escape game.">
+  <title>G0231: Basement Escape</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <div>
+        <p class="eyebrow">CASE FILE / G0231</p>
+        <h1>Basement Escape</h1>
+      </div>
+      <div class="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">SIGNAL ACTIVE</span></div>
+    </header>
+
+    <section class="game-frame" aria-label="Basement Escape game">
+      <canvas id="gameCanvas" aria-label="Playable basement escape game"></canvas>
+      <div class="hud hud-top"><span>OBJECTIVE</span><strong id="objectiveText">Reach the service door</strong></div>
+      <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>ESC&nbsp; PAUSE</span></div>
+      <div class="overlay" id="overlay" hidden>
+        <div class="overlay-card"><p class="eyebrow">TRANSMISSION</p><h2 id="overlayTitle">PAUSED</h2><p id="overlayMessage">Press Escape to continue.</p><button id="restartButton" type="button">Restart Case</button></div>
+      </div>
+    </section>
+    <footer><span>© 2026 G0231 ARCHIVE</span><span>NO LIGHT. NO EXIT. KEEP MOVING.</span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
