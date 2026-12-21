@@ -19,6 +19,15 @@
 
     <section class="game-frame" aria-label="Basement Escape game">
       <canvas id="gameCanvas" aria-label="Playable basement escape game"></canvas>
+      <div class="main-menu" id="mainMenu">
+        <div class="menu-atmosphere"></div><div class="menu-content">
+          <p class="menu-kicker">CASE FILE / G0231</p><h2>BASEMENT<br><em>ESCAPE</em></h2><p class="menu-subtitle">Something is still down there.</p>
+          <nav class="menu-actions" aria-label="Main menu">
+            <button data-screen="play" class="menu-button primary">Play Game <span>↳</span></button><button data-screen="tutorial" class="menu-button">Tutorial <span>→</span></button><button data-screen="levels" class="menu-button">Level Selection <span>→</span></button><button data-screen="rules" class="menu-button">Rules &amp; Regulations <span>→</span></button><button data-screen="settings" class="menu-button">Settings <span>→</span></button><button data-screen="credits" class="menu-button">Credits <span>→</span></button>
+          </nav><p class="menu-footer">NO LIGHT &nbsp;•&nbsp; NO EXIT &nbsp;•&nbsp; KEEP MOVING</p>
+        </div>
+      </div>
+      <div class="screen-panel" id="screenPanel" hidden><div class="panel-card"><button class="back-button" id="backButton">← Main menu</button><p class="eyebrow" id="panelEyebrow">TRANSMISSION</p><h2 id="panelTitle">Tutorial</h2><div id="panelContent"></div></div></div>
       <div class="hud hud-top"><span>OBJECTIVE</span><strong id="objectiveText">Reach the service door</strong></div>
       <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>ESC&nbsp; PAUSE</span></div>
       <div class="overlay" id="overlay" hidden>
