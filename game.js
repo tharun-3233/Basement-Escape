@@ -479,7 +479,7 @@
     resetKeys();
     updateScoreAndTimerHud();
   }
-  function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><button type="button" class="level-card" data-level="1">01<br><small>THE BASEMENT</small></button><button type="button" class="level-card" data-level="2">02<br><small>DEEP STORAGE</small></button><div class="level-card locked">03<br><small>LOCKED</small></div></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data = screens[screen]; panelEyebrow.textContent = data[0]; panelTitle.textContent = data[1]; panelContent.innerHTML = data[2]; mainMenu.hidden = true; screenPanel.hidden = false; }
+  function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><button type="button" class="level-card" data-level="1">01<br><small>THE BASEMENT</small></button><button type="button" class="level-card" data-level="2">02<br><small>DEEP STORAGE</small></button><button type="button" class="level-card" data-level="3">03<br><small>SUB-BASEMENT</small></button></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data = screens[screen]; panelEyebrow.textContent = data[0]; panelTitle.textContent = data[1]; panelContent.innerHTML = data[2]; mainMenu.hidden = true; screenPanel.hidden = false; }
   function returnToMenu() { screenPanel.hidden = true; mainMenu.hidden = false; }
   function resizeCanvas() { const ratio = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect(); canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio); ctx.setTransform(canvas.width / world.width, 0, 0, canvas.height / world.height, 0, 0); }
   function ensureAudio() {
@@ -590,7 +590,17 @@
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
   function resetKeys() {
-    if (currentLevel === 2) {
+    if (currentLevel === 3) {
+      world.keys = [
+        { id: 'l3-key-1', x: 150, y: 185, collected: false },
+        { id: 'l3-key-2', x: 355, y: 140, collected: false },
+        { id: 'l3-key-3', x: 625, y: 765, collected: false },
+        { id: 'l3-key-4', x: 890, y: 140, collected: false },
+        { id: 'l3-key-5', x: 1150, y: 765, collected: false },
+        { id: 'l3-key-6', x: 1445, y: 160, collected: false },
+        { id: 'l3-key-7', x: 1445, y: 500, collected: false }
+      ];
+    } else if (currentLevel === 2) {
       world.keys = [
         { id: 'l2-key-1', x: 155, y: 205, collected: false },
         { id: 'l2-key-2', x: 365, y: 155, collected: false },
@@ -678,6 +688,9 @@
         return creature.detected
           ? 'Careful—the creature sees you! Break line of sight or hide in a locker/wardrobe with E.'
           : 'The creature patrols the corridors. Avoid its red detection ring and avoid sprinting near it.';
+      }
+      if (q.includes('level 3') || q.includes('sub-basement')) {
+        return 'Level 3 (Sub-Basement) has 7 keys, 4 fast moving blockers, aggressive creature AI, and a 90-second timer.';
       }
       if (q.includes('level 2') || q.includes('timer') || q.includes('blocker')) {
         return 'Level 2 has 6 keys, moving mechanical blockers, faster creature AI, and a 120-second countdown timer.';
