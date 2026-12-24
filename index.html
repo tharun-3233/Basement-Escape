@@ -1,85 +1,156 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="G0231: Basement Escape — a 2D horror escape game.">
-  <title>G0231: Basement Escape</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>G0231: Basement Escape</title>
+<style>
+:root{--bg:#090d10;--panel:#151c20;--line:#354148;--text:#edf0e8;--muted:#9aa7a8;--red:#d65d59;--gold:#d5b76b;--green:#83c79a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1b2529,#080b0e 70%);color:var(--text);font-family:system-ui,Segoe UI,Arial,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:16px}
+#app{width:min(1100px,100%)}header{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}h1{font-size:clamp(22px,4vw,34px);letter-spacing:2px;margin:0} .case{font-size:11px;letter-spacing:3px;color:var(--red);font-weight:800}
+#gameWrap{position:relative;border:1px solid #3b464b;background:#050708;box-shadow:0 18px 70px #000a;overflow:hidden}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated}
+#hud{position:absolute;inset:10px 12px auto;display:none;justify-content:space-between;gap:8px;pointer-events:none;font-size:13px;text-shadow:0 2px 4px #000}
+.hudGroup{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#101719dd;border:1px solid #526066;padding:6px 9px;border-radius:4px}
+#screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#020506b8;padding:18px}
+.panel{width:min(520px,94%);background:#101719f5;border:1px solid #536066;padding:clamp(18px,4vw,34px);box-shadow:0 15px 50px #000b}
+.panel .eyebrow{color:var(--red);letter-spacing:3px;font-size:11px;font-weight:900}.panel h2{font-size:clamp(28px,5vw,44px);margin:6px 0 12px;letter-spacing:1px}.panel p,.panel li{color:#c5ceca;line-height:1.55;font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+button{cursor:pointer;color:var(--text);background:#202b30;border:1px solid #69767a;padding:11px 16px;font-weight:750;letter-spacing:.5px;border-radius:3px}
+button:hover{background:#34444a;border-color:#b7c1bc}button.primary{background:#8c3435;border-color:#c66a64}button.primary:hover{background:#a74443}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#screen[hidden],#hud[hidden]{display:none!important}
+#below{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin-top:9px;gap:12px;flex-wrap:wrap}
+kbd{border:1px solid #657277;border-radius:3px;padding:2px 5px;color:#e2e8e2}
+@media(max-width:600px){body{padding:7px}header{margin-bottom:7px}#hud{font-size:10px;inset:5px}.chip{padding:4px 5px}.panel p,.panel li{font-size:12px}}
+</style>
 </head>
-
 <body>
-  <main class="game-shell">
-    <header class="game-header">
-      <div>
-        <p class="eyebrow">CASE FILE / G0231</p>
-        <h1>Basement Escape</h1>
-      </div>
-      <div class="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">SIGNAL ACTIVE</span>
-      </div>
-    </header>
-
-    <section class="game-frame" aria-label="Basement Escape game">
-      <canvas id="gameCanvas" aria-label="Playable basement escape game"></canvas>
-      <div class="main-menu" id="mainMenu">
-        <div class="menu-atmosphere"></div>
-        <div class="menu-content">
-          <p class="menu-kicker">CASE FILE / G0231</p>
-          <h2>BASEMENT<br><em>ESCAPE</em></h2>
-          <p class="menu-subtitle">Something is still down there.</p>
-          <nav class="menu-actions" aria-label="Main menu">
-            <button data-screen="play" class="menu-button primary">Play Game <span>↳</span></button><button
-              data-screen="tutorial" class="menu-button">Tutorial <span>→</span></button><button data-screen="levels"
-              class="menu-button">Level Selection <span>→</span></button><button data-screen="rules"
-              class="menu-button">Rules &amp; Regulations <span>→</span></button><button data-screen="settings"
-              class="menu-button">Settings <span>→</span></button><button data-screen="credits"
-              class="menu-button">Credits <span>→</span></button>
-          </nav>
-          <p class="menu-footer">NO LIGHT &nbsp;•&nbsp; NO EXIT &nbsp;•&nbsp; KEEP MOVING</p>
-        </div>
-      </div>
-      <div class="screen-panel" id="screenPanel" hidden>
-        <div class="panel-card"><button class="back-button" id="backButton">← Main menu</button>
-          <p class="eyebrow" id="panelEyebrow">TRANSMISSION</p>
-          <h2 id="panelTitle">Tutorial</h2>
-          <div id="panelContent"></div>
-        </div>
-      </div>
-      <div class="hud hud-top"><span id="levelHud">LEVEL 1</span><strong id="objectiveText">Collect all 4
-          keys</strong><span id="keysHud">KEYS 0 / 4</span><span id="timerHud">TIME --:--</span><span
-          id="scoreHud">SCORE 0</span><span id="alertHud">CLEAR</span></div>
-      <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>E&nbsp; INTERACT / HIDE</span>
-        <div class="hud-actions"><button id="hudSoundBtn" type="button">Sound: On</button><button id="hudPauseBtn"
-            type="button">Pause</button><button id="hudRestartBtn" type="button">Restart</button></div>
-      </div>
-      <div class="overlay" id="overlay" hidden>
-        <div class="overlay-card">
-          <p class="eyebrow">TRANSMISSION</p>
-          <h2 id="overlayTitle">PAUSED</h2>
-          <p id="overlayMessage">Press Escape to continue.</p>
-          <div class="overlay-actions"><button id="resumeButton" type="button">Resume</button><button
-              id="nextLevelButton" type="button">Next Level</button><button id="restartButton"
-              type="button">Retry</button><button id="menuButton" type="button">Main Menu</button></div>
-        </div>
-      </div>
-      <div class="assistant-widget" id="assistantWidget">
-        <button class="assistant-toggle" id="assistantToggle" type="button">Assistant</button>
-        <div class="assistant-panel" id="assistantPanel" hidden>
-          <div class="assistant-header"><span>FIELD ASSISTANT</span><button id="assistantClose" type="button"
-              aria-label="Close assistant">×</button></div>
-          <div class="assistant-messages" id="assistantMessages"></div>
-          <div class="assistant-quick"><button type="button" data-ask="controls">Controls</button><button type="button"
-              data-ask="hide">Hiding</button><button type="button" data-ask="keys">Keys</button><button type="button"
-              data-ask="creature">Creature</button></div>
-          <form class="assistant-form" id="assistantForm"><input id="assistantInput" type="text"
-              placeholder="Ask for help..." autocomplete="off"><button type="submit">Send</button></form>
-        </div>
-      </div>
-    </section>
-    <footer><span>© 2026 G0231 ARCHIVE</span><span>NO LIGHT. NO EXIT. KEEP MOVING.</span></footer>
-  </main>
-  <script src="game.js"></script>
+<div id="app">
+<header><div><div class="case">CASE FILE / G0231</div><h1>BASEMENT ESCAPE</h1></div><div class="case" style="color:var(--green)">● SYSTEM READY</div></header>
+<div id="gameWrap">
+<canvas id="game" width="960" height="540" aria-label="Basement Escape game"></canvas>
+<div id="hud" hidden>
+ <div class="hudGroup"><span class="chip" id="levelText">LEVEL 1</span><span class="chip" id="keysText">KEYS 0/2</span><span class="chip" id="scoreText">SCORE 0</span></div>
+ <div class="hudGroup"><span class="chip" id="timerText">TIME ∞</span><button id="pauseBtn" style="pointer-events:auto;padding:5px 10px">PAUSE</button></div>
+</div>
+<div id="screen">
+ <div class="panel" id="panel">
+  <div class="eyebrow">HORROR / SURVIVAL</div><h2>BASEMENT ESCAPE</h2>
+  <p>You are trapped below ground. Find the keys, avoid the creature, and reach the exit.</p>
+  <div class="actions"><button class="primary" id="playBtn">PLAY GAME</button><button id="tutorialBtn">HOW TO PLAY</button></div>
+ </div>
+</div>
+</div>
+<div id="below"><span>MOVE: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / ARROWS · HIDE: <kbd>E</kbd></span><span>Find every key. Reach the marked exit.</span></div>
+</div>
+<script>
+"use strict";
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const screen=document.getElementById('screen'),panel=document.getElementById('panel'),hud=document.getElementById('hud');
+const $=id=>document.getElementById(id);
+const W=canvas.width,H=canvas.height,T=30,COLS=32,ROWS=18;
+const keysDown=new Set();
+let state='MAIN_MENU',level=1,score=0,lastTime=0,elapsed=0,remaining=0,player,creature,keys=[],obstacles=[],walls=[],hides=[],exit,notice='',noticeTime=0,gameOverReason='';
+const maps=[
+ {time:0,need:2,player:{x:75,y:465},monster:{x:830,y:100},exit:{x:890,y:465},keys:[{x:180,y:100},{x:730,y:430}],hides:[{x:350,y:460},{x:620,y:100}],walls:[[240,60,30,180],[450,210,30,210],[660,60,30,180],[90,270,180,30],[570,330,180,30]],blocks:[]},
+ {time:150,need:3,player:{x:75,y:465},monster:{x:830,y:75},exit:{x:890,y:465},keys:[{x:160,y:100},{x:480,y:460},{x:790,y:250}],hides:[{x:350,y:100},{x:620,y:430}],walls:[[210,60,30,180],[390,210,30,210],[570,60,30,180],[750,300,30,180],[90,270,180,30]],blocks:[{x:300,y:330,w:90,h:22,axis:'x',min:280,max:470,speed:55,dir:1},{x:610,y:230,w:90,h:22,axis:'y',min:170,max:390,speed:65,dir:1}]}
+];
+function setState(next){state=next;keysDown.clear();const playing=(next==='LEVEL_1'||next==='LEVEL_2');screen.hidden=playing;hud.hidden=!playing;if(!playing)renderOverlay();else panel.innerHTML='';}
+function renderOverlay(){
+ let content='';
+ if(state==='MAIN_MENU')content=`<div class="eyebrow">CASE FILE / G0231</div><h2>BASEMENT ESCAPE</h2><p>You are trapped below ground. Find the keys, avoid the creature, and reach the exit.</p><div class="actions"><button class="primary" data-action="play">PLAY GAME</button><button data-action="tutorial">HOW TO PLAY</button></div>`;
+ if(state==='TUTORIAL')content=`<div class="eyebrow">SURVIVAL BRIEFING</div><h2>HOW TO PLAY</h2><ul><li>Move with <b>WASD</b> or the arrow keys.</li><li>Collect every glowing key in the basement.</li><li>Stay away from the creature. It follows when you get close.</li><li>Press <b>E</b> near a hiding spot to hide or leave it.</li><li>Reach the green exit after collecting the keys.</li><li>Level 1 has no timer. Level 2 adds moving blockers and a time limit.</li></ul><div class="actions"><button class="primary" data-action="tutorial-start">START LEVEL 1</button><button data-action="menu">← MAIN MENU</button></div>`;
+ if(state==='PAUSED')content=`<div class="eyebrow">TRANSMISSION PAUSED</div><h2>PAUSED</h2><p>The basement is waiting. Take a moment, then continue.</p><div class="actions"><button class="primary" data-action="resume">RESUME</button><button data-action="menu">MAIN MENU</button><button data-action="restart">RESTART LEVEL</button></div>`;
+ if(state==='GAME_OVER')content=`<div class="eyebrow">SIGNAL LOST</div><h2>GAME OVER</h2><p>${gameOverReason}</p><p>Score: ${score}</p><div class="actions"><button class="primary" data-action="retry">TRY AGAIN</button><button data-action="menu">MAIN MENU</button></div>`;
+ if(state==='VICTORY')content=`<div class="eyebrow">TRANSMISSION COMPLETE</div><h2>${level===1?'LEVEL 1 CLEAR':'YOU ESCAPED'}</h2><p>${level===1?'You found the exit. The next basement is more dangerous.':'You escaped the basement. Well done.'}</p><p>Score: ${score}</p><div class="actions">${level===1?'<button class="primary" data-action="next">NEXT LEVEL</button>':''}<button data-action="menu">MAIN MENU</button></div>`;
+ panel.innerHTML=content;
+}
+panel.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-action]');
+ if(!button || !panel.contains(button)) return;
+ switch(button.dataset.action){
+  case 'play': case 'tutorial-start': startLevel(1); break;
+  case 'tutorial': setState('TUTORIAL'); break;
+  case 'menu': keysDown.clear(); setState('MAIN_MENU'); break;
+  case 'resume': setState(level===1?'LEVEL_1':'LEVEL_2'); break;
+  case 'restart': case 'retry': startLevel(level); break;
+  case 'next': startLevel(2); break;
+ }
+});
+function resetWorld(n){
+ level=n;const m=maps[n-1];player={x:m.player.x,y:m.player.y,r:12,speed:170,hidden:false};
+ creature={x:m.monster.x,y:m.monster.y,r:15,speed:n===1?76:98,patrol:0,alert:0,home:{...m.monster}};
+ keys=m.keys.map(k=>({...k,got:false}));walls=m.walls.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]}));
+ obstacles=m.blocks.map(b=>({...b}));hides=m.hides.map(h=>({...h,r:20}));
+ exit={...m.exit,r:18};remaining=m.time;elapsed=0;notice='Find the keys and reach the exit';noticeTime=3;
+}
+function startLevel(n){score=n===1?0:score;resetWorld(n);setState(n===1?'LEVEL_1':'LEVEL_2');}
+function showNotice(s){notice=s;noticeTime=2.2}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function circleRect(x,y,r,o){const nx=Math.max(o.x,Math.min(x,o.x+o.w)),ny=Math.max(o.y,Math.min(y,o.y+o.h));return (x-nx)**2+(y-ny)**2<r*r}
+function blocked(x,y,r){if(x-r<10||x+r>W-10||y-r<10||y+r>H-10)return true;return walls.some(o=>circleRect(x,y,r,o))||obstacles.some(o=>circleRect(x,y,r,o))}
+function movePlayer(dx,dy,dt){
+ if(player.hidden)return;
+ const len=Math.hypot(dx,dy)||1;dx=dx/len*player.speed*dt;dy=dy/len*player.speed*dt;
+ if(!blocked(player.x+dx,player.y,player.r))player.x+=dx;
+ if(!blocked(player.x,player.y+dy,player.r))player.y+=dy;
+}
+function interact(){
+ if(!['LEVEL_1','LEVEL_2'].includes(state))return;
+ if(player.hidden){player.hidden=false;showNotice('You leave the hiding place');return}
+ const h=hides.find(v=>dist(player,v)<42);
+ if(h){player.hidden=true;showNotice('Hidden. The creature cannot see you here.');}
+ else showNotice('No hiding place nearby');
+}
+function update(dt){
+ if(!['LEVEL_1','LEVEL_2'].includes(state))return;
+ elapsed+=dt;if(level===2){remaining-=dt;if(remaining<=0){remaining=0;gameOverReason='Time ran out. The basement sealed itself.';setState('GAME_OVER');return}}
+ let dx=0,dy=0;if(keysDown.has('arrowleft')||keysDown.has('a'))dx--;if(keysDown.has('arrowright')||keysDown.has('d'))dx++;if(keysDown.has('arrowup')||keysDown.has('w'))dy--;if(keysDown.has('arrowdown')||keysDown.has('s'))dy++;
+ movePlayer(dx,dy,dt);
+ obstacles.forEach(o=>{if(o.axis==='x'){o.x+=o.speed*o.dir*dt;if(o.x<o.min||o.x+o.w>o.max){o.dir*=-1;o.x=Math.max(o.min,Math.min(o.max-o.w,o.x));}}else{o.y+=o.speed*o.dir*dt;if(o.y<o.min||o.y+o.h>o.max){o.dir*=-1;o.y=Math.max(o.min,Math.min(o.max-o.h,o.y));}}});
+ keys.forEach(k=>{if(!k.got&&dist(player,k)<24){k.got=true;score+=100;showNotice('Key collected!');}});
+ const d=dist(player,creature);
+ if(!player.hidden&&d<230){creature.alert=2.5;const ang=Math.atan2(player.y-creature.y,player.x-creature.x),step=creature.speed*(d<95?1.18:1)*dt;const nx=creature.x+Math.cos(ang)*step,ny=creature.y+Math.sin(ang)*step;if(!blocked(nx,creature.y,creature.r))creature.x=nx;if(!blocked(creature.x,ny,creature.r))creature.y=ny;}
+ else{creature.alert=Math.max(0,creature.alert-dt);const points=level===1?[[830,100],[830,440],[500,440],[500,100]]:[[830,75],[830,450],[500,450],[500,80],[130,80],[130,450]];const target=points[creature.patrol%points.length];const a=Math.atan2(target[1]-creature.y,target[0]-creature.x);creature.x+=Math.cos(a)*creature.speed*.65*dt;creature.y+=Math.sin(a)*creature.speed*.65*dt;if(Math.hypot(target[0]-creature.x,target[1]-creature.y)<14)creature.patrol++;}
+ if(!player.hidden&&d<21){gameOverReason='The creature caught you. Try another route and use hiding places.';setState('GAME_OVER');return}
+ if(keys.every(k=>k.got)&&dist(player,exit)<30){score+=level===1?250:500;setState('VICTORY');return}
+ noticeTime=Math.max(0,noticeTime-dt);
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ if(!player||!creature||!exit){ctx.fillStyle='#10191d';ctx.fillRect(0,0,W,H);return;}
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#182126');g.addColorStop(1,'#080d10');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // floor tiles
+ for(let y=0;y<H;y+=30)for(let x=0;x<W;x+=30){ctx.strokeStyle=((x/30+y/30)%2)?'#1c292d':'#202c30';ctx.lineWidth=1;ctx.strokeRect(x,y,30,30)}
+ // perimeter and walls
+ ctx.fillStyle='#38464a';ctx.fillRect(0,0,W,10);ctx.fillRect(0,H-10,W,10);ctx.fillRect(0,0,10,H);ctx.fillRect(W-10,0,10,H);
+ walls.forEach(o=>{ctx.fillStyle='#566064';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#303b3f';ctx.fillRect(o.x+4,o.y+4,o.w-8,o.h-8);ctx.strokeStyle='#849092';ctx.strokeRect(o.x+4,o.y+4,o.w-8,o.h-8)});
+ obstacles.forEach(o=>{ctx.fillStyle='#80654b';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.strokeStyle='#c19a6c';ctx.strokeRect(o.x,o.y,o.w,o.h);ctx.beginPath();ctx.moveTo(o.x+8,o.y+4);ctx.lineTo(o.x+o.w-8,o.y+o.h-4);ctx.stroke()});
+ // exit
+ ctx.fillStyle='#173a2a';ctx.fillRect(exit.x-18,exit.y-25,36,50);ctx.strokeStyle='#78d49a';ctx.lineWidth=2;ctx.strokeRect(exit.x-18,exit.y-25,36,50);ctx.fillStyle='#9be5b2';ctx.beginPath();ctx.arc(exit.x+9,exit.y,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9be5b2';ctx.font='11px sans-serif';ctx.fillText('EXIT',exit.x-13,exit.y-33);
+ // hiding points
+ hides.forEach(h=>{ctx.fillStyle='#39484a';ctx.fillRect(h.x-18,h.y-15,36,30);ctx.strokeStyle='#9ba8a4';ctx.strokeRect(h.x-18,h.y-15,36,30);ctx.fillStyle='#c4d0c9';ctx.font='10px sans-serif';ctx.fillText('HIDE',h.x-12,h.y+4)});
+ // keys
+ keys.forEach(k=>{if(k.got)return;ctx.save();ctx.translate(k.x,k.y);ctx.shadowColor='#f5ce65';ctx.shadowBlur=16;ctx.strokeStyle='#f4d36f';ctx.lineWidth=5;ctx.beginPath();ctx.arc(-5,0,7,0,Math.PI*2);ctx.moveTo(2,0);ctx.lineTo(17,0);ctx.lineTo(17,6);ctx.moveTo(11,0);ctx.lineTo(11,5);ctx.stroke();ctx.restore()});
+ // creature
+ ctx.save();ctx.shadowColor=creature.alert>0?'#e24b45':'#8c4444';ctx.shadowBlur=creature.alert>0?22:9;ctx.fillStyle='#6b3337';ctx.beginPath();ctx.arc(creature.x,creature.y,creature.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f3b6a7';ctx.beginPath();ctx.arc(creature.x-5,creature.y-3,2.5,0,Math.PI*2);ctx.arc(creature.x+5,creature.y-3,2.5,0,Math.PI*2);ctx.fill();ctx.restore();
+ // player
+ ctx.save();ctx.fillStyle=player.hidden?'#75817d':'#d6ded5';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#273237';ctx.beginPath();ctx.arc(player.x,player.y-3,4,0,Math.PI*2);ctx.fill();ctx.restore();
+ // vignette
+ const vg=ctx.createRadialGradient(W/2,H/2,100,W/2,H/2,570);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#000a');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+ if(noticeTime>0){ctx.fillStyle='#071012d9';ctx.fillRect(W/2-220,18,440,34);ctx.fillStyle='#f0dfad';ctx.textAlign='center';ctx.font='14px sans-serif';ctx.fillText(notice,W/2,40);ctx.textAlign='left'}
+ if(player.hidden){ctx.fillStyle='#9bd6b0';ctx.font='bold 14px sans-serif';ctx.fillText('HIDDEN',20,H-22)}
+}
+function updateHud(){ $('levelText').textContent='LEVEL '+level;$('keysText').textContent='KEYS '+keys.filter(k=>k.got).length+'/'+keys.length;$('scoreText').textContent='SCORE '+score;$('timerText').textContent=level===1?'TIME ∞':'TIME '+Math.ceil(remaining)+'s';}
+function frame(ts){const dt=Math.min((ts-lastTime)/1000||0,0.04);lastTime=ts;update(dt);draw();if(!hud.hidden)updateHud();requestAnimationFrame(frame)}
+$('pauseBtn').addEventListener('click',()=>{if(state==='LEVEL_1'||state==='LEVEL_2')setState('PAUSED')});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(state==='LEVEL_1'||state==='LEVEL_2')keysDown.add(k);if(k==='e'&&!e.repeat)interact();if(k==='escape'&&(state==='LEVEL_1'||state==='LEVEL_2'))setState('PAUSED');});
+window.addEventListener('keyup',e=>keysDown.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>keysDown.clear());
+resetWorld(1); // Initialize render objects before the first frame (prevents startup crash).
+setState('MAIN_MENU');draw();requestAnimationFrame(frame);
+})();
+</script>
 </body>
-
 </html>
