@@ -36,7 +36,7 @@ kbd{border:1px solid #657277;border-radius:3px;padding:2px 5px;color:#e2e8e2}
 <div id="screen">
  <div class="panel" id="panel">
   <div class="eyebrow">HORROR / SURVIVAL</div><h2>BASEMENT ESCAPE</h2>
-  <p>You are trapped below ground. Find the keys, avoid the creature, and escape through four increasingly challenging levels.</p>
+  <p>You are trapped below ground. Find the keys, avoid the creature, and reach the exit.</p>
   <div class="actions"><button class="primary" id="playBtn">PLAY GAME</button><button id="tutorialBtn">HOW TO PLAY</button></div>
  </div>
 </div>
@@ -54,18 +54,16 @@ const keysDown=new Set();
 let state='MAIN_MENU',level=1,score=0,lastTime=0,elapsed=0,remaining=0,player,creature,keys=[],obstacles=[],walls=[],hides=[],exit,notice='',noticeTime=0,gameOverReason='';
 const maps=[
  {time:0,need:2,player:{x:75,y:465},monster:{x:830,y:100},exit:{x:890,y:465},keys:[{x:180,y:100},{x:730,y:430}],hides:[{x:350,y:460},{x:620,y:100}],walls:[[240,60,30,180],[450,210,30,210],[660,60,30,180],[90,270,180,30],[570,330,180,30]],blocks:[]},
- {time:150,need:3,player:{x:75,y:465},monster:{x:830,y:75},exit:{x:890,y:465},keys:[{x:160,y:100},{x:480,y:460},{x:790,y:250}],hides:[{x:350,y:100},{x:620,y:430}],walls:[[210,60,30,180],[390,210,30,210],[570,60,30,180],[750,300,30,180],[90,270,180,30]],blocks:[{x:300,y:330,w:90,h:22,axis:'x',min:280,max:470,speed:55,dir:1},{x:610,y:230,w:90,h:22,axis:'y',min:170,max:390,speed:65,dir:1}]},
- {time:210,need:4,player:{x:75,y:465},monster:{x:850,y:80},exit:{x:890,y:465},keys:[{x:150,y:90},{x:420,y:450},{x:690,y:90},{x:790,y:390}],hides:[{x:300,y:450},{x:590,y:100},{x:760,y:260}],walls:[[180,60,30,210],[330,270,30,210],[480,60,30,210],[630,270,30,210],[780,60,30,150],[90,210,120,30]],blocks:[{x:250,y:145,w:100,h:22,axis:'x',min:230,max:430,speed:72,dir:1},{x:540,y:365,w:100,h:22,axis:'x',min:500,max:720,speed:78,dir:-1},{x:440,y:180,w:22,h:85,axis:'y',min:150,max:330,speed:58,dir:1}]},
- {time:240,need:5,player:{x:75,y:465},monster:{x:850,y:75},exit:{x:890,y:465},keys:[{x:140,y:90},{x:330,y:450},{x:520,y:90},{x:710,y:450},{x:820,y:200}],hides:[{x:260,y:100},{x:470,y:450},{x:690,y:100}],walls:[[150,60,30,180],[300,270,30,210],[450,60,30,180],[600,270,30,210],[750,60,30,180],[90,210,120,30],[390,210,120,30],[690,210,120,30]],blocks:[{x:220,y:150,w:110,h:22,axis:'x',min:200,max:420,speed:85,dir:1},{x:500,y:360,w:110,h:22,axis:'x',min:470,max:740,speed:90,dir:-1},{x:410,y:100,w:22,h:90,axis:'y',min:80,max:300,speed:72,dir:1},{x:650,y:250,w:22,h:90,axis:'y',min:220,max:430,speed:75,dir:-1}]}
+ {time:150,need:3,player:{x:75,y:465},monster:{x:830,y:75},exit:{x:890,y:465},keys:[{x:160,y:100},{x:480,y:460},{x:790,y:250}],hides:[{x:350,y:100},{x:620,y:430}],walls:[[210,60,30,180],[390,210,30,210],[570,60,30,180],[750,300,30,180],[90,270,180,30]],blocks:[{x:300,y:330,w:90,h:22,axis:'x',min:280,max:470,speed:55,dir:1},{x:610,y:230,w:90,h:22,axis:'y',min:170,max:390,speed:65,dir:1}]}
 ];
-function setState(next){state=next;keysDown.clear();const playing=next.startsWith('LEVEL_');screen.hidden=playing;hud.hidden=!playing;if(!playing)renderOverlay();else panel.innerHTML='';}
+function setState(next){state=next;keysDown.clear();const playing=(next==='LEVEL_1'||next==='LEVEL_2');screen.hidden=playing;hud.hidden=!playing;if(!playing)renderOverlay();else panel.innerHTML='';}
 function renderOverlay(){
  let content='';
  if(state==='MAIN_MENU')content=`<div class="eyebrow">CASE FILE / G0231</div><h2>BASEMENT ESCAPE</h2><p>You are trapped below ground. Find the keys, avoid the creature, and reach the exit.</p><div class="actions"><button class="primary" data-action="play">PLAY GAME</button><button data-action="tutorial">HOW TO PLAY</button></div>`;
- if(state==='TUTORIAL')content=`<div class="eyebrow">SURVIVAL BRIEFING</div><h2>HOW TO PLAY</h2><ul><li>Move with <b>WASD</b> or the arrow keys.</li><li>Collect every glowing key in the basement.</li><li>Stay away from the creature. It follows when you get close.</li><li>Press <b>E</b> near a hiding spot to hide or leave it.</li><li>Reach the green exit after collecting the keys.</li><li>Level 1 is training. Levels 2–4 add timers, moving blockers, and tougher creature patrols.</li></ul><div class="actions"><button class="primary" data-action="tutorial-start">START LEVEL 1</button><button data-action="menu">← MAIN MENU</button></div>`;
+ if(state==='TUTORIAL')content=`<div class="eyebrow">SURVIVAL BRIEFING</div><h2>HOW TO PLAY</h2><ul><li>Move with <b>WASD</b> or the arrow keys.</li><li>Collect every glowing key in the basement.</li><li>Stay away from the creature. It follows when you get close.</li><li>Press <b>E</b> near a hiding spot to hide or leave it.</li><li>Reach the green exit after collecting the keys.</li><li>Level 1 has no timer. Level 2 adds moving blockers and a time limit.</li></ul><div class="actions"><button class="primary" data-action="tutorial-start">START LEVEL 1</button><button data-action="menu">← MAIN MENU</button></div>`;
  if(state==='PAUSED')content=`<div class="eyebrow">TRANSMISSION PAUSED</div><h2>PAUSED</h2><p>The basement is waiting. Take a moment, then continue.</p><div class="actions"><button class="primary" data-action="resume">RESUME</button><button data-action="menu">MAIN MENU</button><button data-action="restart">RESTART LEVEL</button></div>`;
  if(state==='GAME_OVER')content=`<div class="eyebrow">SIGNAL LOST</div><h2>GAME OVER</h2><p>${gameOverReason}</p><p>Score: ${score}</p><div class="actions"><button class="primary" data-action="retry">TRY AGAIN</button><button data-action="menu">MAIN MENU</button></div>`;
- if(state==='VICTORY')content=`<div class="eyebrow">TRANSMISSION COMPLETE</div><h2>${level<4?'LEVEL '+level+' CLEAR':'YOU ESCAPED'}</h2><p>${level<4?'You found the exit. The next basement is more dangerous.':'You escaped all four basement levels. Well done.'}</p><p>Score: ${score}</p><div class="actions">${level<4?'<button class="primary" data-action="next">NEXT LEVEL</button>':''}<button data-action="menu">MAIN MENU</button></div>`;
+ if(state==='VICTORY')content=`<div class="eyebrow">TRANSMISSION COMPLETE</div><h2>${level===1?'LEVEL 1 CLEAR':'YOU ESCAPED'}</h2><p>${level===1?'You found the exit. The next basement is more dangerous.':'You escaped the basement. Well done.'}</p><p>Score: ${score}</p><div class="actions">${level===1?'<button class="primary" data-action="next">NEXT LEVEL</button>':''}<button data-action="menu">MAIN MENU</button></div>`;
  panel.innerHTML=content;
 }
 panel.addEventListener('click',event=>{
@@ -75,19 +73,19 @@ panel.addEventListener('click',event=>{
   case 'play': case 'tutorial-start': startLevel(1); break;
   case 'tutorial': setState('TUTORIAL'); break;
   case 'menu': keysDown.clear(); setState('MAIN_MENU'); break;
-  case 'resume': setState('LEVEL_'+level); break;
+  case 'resume': setState(level===1?'LEVEL_1':'LEVEL_2'); break;
   case 'restart': case 'retry': startLevel(level); break;
-  case 'next': if(level<4)startLevel(level+1); break;
+  case 'next': startLevel(2); break;
  }
 });
 function resetWorld(n){
  level=n;const m=maps[n-1];player={x:m.player.x,y:m.player.y,r:12,speed:170,hidden:false};
- creature={x:m.monster.x,y:m.monster.y,r:15,speed:[0,76,98,112,125][n],patrol:0,alert:0,home:{...m.monster}};
+ creature={x:m.monster.x,y:m.monster.y,r:15,speed:n===1?76:98,patrol:0,alert:0,home:{...m.monster}};
  keys=m.keys.map(k=>({...k,got:false}));walls=m.walls.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]}));
  obstacles=m.blocks.map(b=>({...b}));hides=m.hides.map(h=>({...h,r:20}));
  exit={...m.exit,r:18};remaining=m.time;elapsed=0;notice='Find the keys and reach the exit';noticeTime=3;
 }
-function startLevel(n){score=n===1?0:score;resetWorld(n);setState('LEVEL_'+n);}
+function startLevel(n){score=n===1?0:score;resetWorld(n);setState(n===1?'LEVEL_1':'LEVEL_2');}
 function showNotice(s){notice=s;noticeTime=2.2}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function circleRect(x,y,r,o){const nx=Math.max(o.x,Math.min(x,o.x+o.w)),ny=Math.max(o.y,Math.min(y,o.y+o.h));return (x-nx)**2+(y-ny)**2<r*r}
@@ -99,28 +97,22 @@ function movePlayer(dx,dy,dt){
  if(!blocked(player.x,player.y+dy,player.r))player.y+=dy;
 }
 function interact(){
- if(!state.startsWith('LEVEL_'))return;
+ if(!['LEVEL_1','LEVEL_2'].includes(state))return;
  if(player.hidden){player.hidden=false;showNotice('You leave the hiding place');return}
  const h=hides.find(v=>dist(player,v)<42);
  if(h){player.hidden=true;showNotice('Hidden. The creature cannot see you here.');}
  else showNotice('No hiding place nearby');
 }
 function update(dt){
- if(!state.startsWith('LEVEL_'))return;
- elapsed+=dt;if(level>=2){remaining-=dt;if(remaining<=0){remaining=0;gameOverReason='Time ran out. The basement sealed itself.';setState('GAME_OVER');return}}
+ if(!['LEVEL_1','LEVEL_2'].includes(state))return;
+ elapsed+=dt;if(level===2){remaining-=dt;if(remaining<=0){remaining=0;gameOverReason='Time ran out. The basement sealed itself.';setState('GAME_OVER');return}}
  let dx=0,dy=0;if(keysDown.has('arrowleft')||keysDown.has('a'))dx--;if(keysDown.has('arrowright')||keysDown.has('d'))dx++;if(keysDown.has('arrowup')||keysDown.has('w'))dy--;if(keysDown.has('arrowdown')||keysDown.has('s'))dy++;
  movePlayer(dx,dy,dt);
  obstacles.forEach(o=>{if(o.axis==='x'){o.x+=o.speed*o.dir*dt;if(o.x<o.min||o.x+o.w>o.max){o.dir*=-1;o.x=Math.max(o.min,Math.min(o.max-o.w,o.x));}}else{o.y+=o.speed*o.dir*dt;if(o.y<o.min||o.y+o.h>o.max){o.dir*=-1;o.y=Math.max(o.min,Math.min(o.max-o.h,o.y));}}});
  keys.forEach(k=>{if(!k.got&&dist(player,k)<24){k.got=true;score+=100;showNotice('Key collected!');}});
  const d=dist(player,creature);
  if(!player.hidden&&d<230){creature.alert=2.5;const ang=Math.atan2(player.y-creature.y,player.x-creature.x),step=creature.speed*(d<95?1.18:1)*dt;const nx=creature.x+Math.cos(ang)*step,ny=creature.y+Math.sin(ang)*step;if(!blocked(nx,creature.y,creature.r))creature.x=nx;if(!blocked(creature.x,ny,creature.r))creature.y=ny;}
- else{creature.alert=Math.max(0,creature.alert-dt);const patrolRoutes={
- 1:[[830,100],[830,440],[500,440],[500,100]],
- 2:[[830,75],[830,450],[500,450],[500,80],[130,80],[130,450]],
- 3:[[850,80],[850,440],[520,440],[520,80],[170,80],[170,440]],
- 4:[[850,75],[850,450],[520,450],[520,75],[160,75],[160,450],[760,450]]
-};
-const points=patrolRoutes[level]||patrolRoutes[4];const target=points[creature.patrol%points.length];const a=Math.atan2(target[1]-creature.y,target[0]-creature.x);creature.x+=Math.cos(a)*creature.speed*.65*dt;creature.y+=Math.sin(a)*creature.speed*.65*dt;if(Math.hypot(target[0]-creature.x,target[1]-creature.y)<14)creature.patrol++;}
+ else{creature.alert=Math.max(0,creature.alert-dt);const points=level===1?[[830,100],[830,440],[500,440],[500,100]]:[[830,75],[830,450],[500,450],[500,80],[130,80],[130,450]];const target=points[creature.patrol%points.length];const a=Math.atan2(target[1]-creature.y,target[0]-creature.x);creature.x+=Math.cos(a)*creature.speed*.65*dt;creature.y+=Math.sin(a)*creature.speed*.65*dt;if(Math.hypot(target[0]-creature.x,target[1]-creature.y)<14)creature.patrol++;}
  if(!player.hidden&&d<21){gameOverReason='The creature caught you. Try another route and use hiding places.';setState('GAME_OVER');return}
  if(keys.every(k=>k.got)&&dist(player,exit)<30){score+=level===1?250:500;setState('VICTORY');return}
  noticeTime=Math.max(0,noticeTime-dt);
@@ -152,8 +144,8 @@ function draw(){
 }
 function updateHud(){ $('levelText').textContent='LEVEL '+level;$('keysText').textContent='KEYS '+keys.filter(k=>k.got).length+'/'+keys.length;$('scoreText').textContent='SCORE '+score;$('timerText').textContent=level===1?'TIME ∞':'TIME '+Math.ceil(remaining)+'s';}
 function frame(ts){const dt=Math.min((ts-lastTime)/1000||0,0.04);lastTime=ts;update(dt);draw();if(!hud.hidden)updateHud();requestAnimationFrame(frame)}
-$('pauseBtn').addEventListener('click',()=>{if(state.startsWith('LEVEL_'))setState('PAUSED')});
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(state.startsWith('LEVEL_'))keysDown.add(k);if(k==='e'&&!e.repeat)interact();if(k==='escape'&&state.startsWith('LEVEL_'))setState('PAUSED');});
+$('pauseBtn').addEventListener('click',()=>{if(state==='LEVEL_1'||state==='LEVEL_2')setState('PAUSED')});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(state==='LEVEL_1'||state==='LEVEL_2')keysDown.add(k);if(k==='e'&&!e.repeat)interact();if(k==='escape'&&(state==='LEVEL_1'||state==='LEVEL_2'))setState('PAUSED');});
 window.addEventListener('keyup',e=>keysDown.delete(e.key.toLowerCase()));
 window.addEventListener('blur',()=>keysDown.clear());
 resetWorld(1); // Initialize render objects before the first frame (prevents startup crash).
