@@ -53,13 +53,17 @@
     chaseSpeed: 155,
     detectionRange: 175,
     direction: 'left',
-    animationState: 'walking',
+    animationState: 'patrol',
     animationFrame: 0,
     animationTimer: 0,
     stepSoundTimer: 0,
     alertCooldown: 0,
     pauseTimer: 0,
+    stuckTimer: 0,
+    lastX: 780,
+    lastY: 410,
     waypointIndex: 0,
+    patrolDir: 1,
     waypoints: [
       { x: 780, y: 410 },
       { x: 470, y: 410 },
@@ -241,7 +245,7 @@
   }
   function resetGame() {
     player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
-    creature.x = 780; creature.y = 410; creature.waypointIndex = 0; creature.pauseTimer = 0; creature.animationState = 'walking'; creature.alertCooldown = 0;
+    creature.x = 780; creature.y = 410; creature.lastX = 780; creature.lastY = 410; creature.waypointIndex = 0; creature.patrolDir = 1; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
     elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys();
   }
   function isNearExit() {
@@ -292,8 +296,11 @@
       targetY = wp.y;
       moveSpeed = creature.speed;
       if (Math.hypot(targetX - creature.x, targetY - creature.y) < 14) {
-        creature.waypointIndex = (creature.waypointIndex + 1) % creature.waypoints.length;
-        creature.pauseTimer = 0.7;
+        if (creature.waypointIndex === creature.waypoints.length - 1) creature.patrolDir = -1;
+        else if (creature.waypointIndex === 0) creature.patrolDir = 1;
+        creature.waypointIndex += creature.patrolDir;
+        creature.pauseTimer = 0.6;
+        creature.stuckTimer = 0;
         return;
       }
     }
@@ -307,11 +314,24 @@
     if (!collidesForEntity(creature.x + stepX, creature.y, creature.collision)) { creature.x += stepX; moved = true; }
     if (!collidesForEntity(creature.x, creature.y + stepY, creature.collision)) { creature.y += stepY; moved = true; }
 
+    // Prevent getting stuck: if no meaningful progress, advance to next waypoint
+    if (Math.hypot(creature.x - creature.lastX, creature.y - creature.lastY) < 0.4) {
+      creature.stuckTimer += delta;
+      if (creature.stuckTimer > 0.6 && !playerDetected) {
+        creature.waypointIndex = (creature.waypointIndex + 1) % creature.waypoints.length;
+        creature.stuckTimer = 0;
+      }
+    } else {
+      creature.stuckTimer = 0;
+    }
+    creature.lastX = creature.x;
+    creature.lastY = creature.y;
+
     if (Math.abs(dx) > Math.abs(dy)) creature.direction = dx < 0 ? 'left' : 'right';
     else creature.direction = dy < 0 ? 'up' : 'down';
 
-    creature.animationState = moved ? 'walking' : 'idle';
-    creature.animationTimer += delta * (moved ? 7 : 2.5);
+    creature.animationState = moved ? (playerDetected ? 'chase' : 'patrol') : 'idle';
+    creature.animationTimer += delta * (playerDetected ? 10 : moved ? 7 : 2.5);
     if (creature.animationTimer >= 1) { creature.animationFrame = (creature.animationFrame + 1) % 4; creature.animationTimer = 0; }
 
     if (moved) {
@@ -576,8 +596,8 @@
     const c = creature;
     const distToPlayer = Math.hypot(player.x - c.x, player.y - c.y);
     const alerted = !player.hiding && distToPlayer <= c.detectionRange;
-    const bob = c.animationState === 'idle' ? Math.sin(elapsed * 2.4) * 1.6 : Math.sin(c.animationFrame * Math.PI / 2) * 2.6;
-    const stride = c.animationState === 'idle' ? 0 : (c.animationFrame % 2 ? 2 : -2);
+    const bob = c.animationState === 'idle' ? Math.sin(elapsed * 2.4) * 1.6 : Math.sin(c.animationFrame * Math.PI / 2) * (c.animationState === 'chase' ? 3.8 : 2.6);
+    const stride = c.animationState === 'idle' ? 0 : (c.animationFrame % 2 ? (c.animationState === 'chase' ? 4 : 2) : (c.animationState === 'chase' ? -4 : -2));
 
     ctx.save();
     ctx.translate(c.x, c.y);
