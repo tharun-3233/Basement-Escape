@@ -44,7 +44,7 @@
     hiding: false,
     collision: { width: 18, height: 12, offsetY: 13 }
   };
-  let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0;
+  let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0, currentLevel = 1;
   let audioCtx = null;
   const creature = {
     x: 780,
@@ -78,94 +78,7 @@
   };
 
   function initialize() {
-    world.walls = [
-      // Outer perimeter
-      { x: 0, y: 0, width: 1600, height: 55 },
-      { x: 0, y: 845, width: 1600, height: 55 },
-      { x: 0, y: 0, width: 55, height: 900 },
-      { x: 1545, y: 0, width: 55, height: 900 },
-
-      // West wing: Storage (top-left) & Boiler Room (bottom-left)
-      { x: 310, y: 55, width: 34, height: 260 },
-      { x: 310, y: 425, width: 34, height: 180 },
-      { x: 310, y: 715, width: 34, height: 130 },
-      { x: 55, y: 470, width: 155, height: 32 },
-
-      // Central corridor & Utility/Workshop dividers
-      { x: 600, y: 55, width: 34, height: 230 },
-      { x: 600, y: 395, width: 34, height: 450 },
-      { x: 634, y: 255, width: 150, height: 32 },
-      { x: 420, y: 560, width: 180, height: 32 },
-
-      // East wing: Workshop (top-right) & Archive Storage (bottom-right)
-      { x: 920, y: 55, width: 34, height: 340 },
-      { x: 920, y: 505, width: 34, height: 340 },
-      { x: 954, y: 363, width: 170, height: 32 },
-      { x: 1230, y: 55, width: 34, height: 250 },
-      { x: 1230, y: 415, width: 34, height: 430 },
-      { x: 1264, y: 273, width: 140, height: 32 },
-      { x: 1264, y: 590, width: 150, height: 32 }
-    ];
-
-    // Solid furniture, boxes, and storage areas (with collision boundaries)
-    world.objects = [
-      // Boiler Room (bottom-left)
-      { type: 'boiler', x: 75, y: 525, width: 95, height: 70 },
-      { type: 'crate', x: 75, y: 760, width: 52, height: 52 },
-      { type: 'crate', x: 133, y: 768, width: 44, height: 44 },
-
-      // Top-Left Storage Area
-      { type: 'shelf', x: 75, y: 75, width: 180, height: 38 },
-      { type: 'crate', x: 75, y: 135, width: 48, height: 48 },
-      { type: 'crate', x: 75, y: 190, width: 48, height: 48 },
-      { type: 'crate', x: 225, y: 350, width: 56, height: 56 },
-
-      // Central Hall & Utility Room
-      { type: 'table', x: 400, y: 130, width: 130, height: 58 },
-      { type: 'crate', x: 365, y: 750, width: 50, height: 50 },
-      { type: 'shelf', x: 430, y: 775, width: 145, height: 40 },
-      { type: 'crate', x: 660, y: 690, width: 54, height: 54 },
-      { type: 'crate', x: 720, y: 700, width: 46, height: 46 },
-
-      // Workshop (top-center-right)
-      { type: 'workbench', x: 675, y: 75, width: 195, height: 46 },
-      { type: 'table', x: 745, y: 450, width: 120, height: 64 },
-
-      // Archive / East Storage
-      { type: 'shelf', x: 980, y: 75, width: 205, height: 40 },
-      { type: 'crate', x: 1015, y: 175, width: 52, height: 52 },
-      { type: 'crate', x: 1075, y: 180, width: 44, height: 44 },
-      { type: 'shelf', x: 980, y: 775, width: 210, height: 40 },
-      { type: 'crate', x: 1135, y: 660, width: 54, height: 54 },
-
-      // Far-East Exit Corridor
-      { type: 'crate', x: 1310, y: 90, width: 54, height: 54 },
-      { type: 'crate', x: 1370, y: 98, width: 44, height: 44 },
-      { type: 'shelf', x: 1320, y: 775, width: 180, height: 40 }
-    ];
-
-    // Hiding spots (lockers & wardrobes)
-    world.hidingSpots = [
-      { type: 'locker', x: 248, y: 520, width: 46, height: 64 },
-      { type: 'wardrobe', x: 535, y: 310, width: 50, height: 68 },
-      { type: 'locker', x: 855, y: 190, width: 48, height: 64 },
-      { type: 'wardrobe', x: 975, y: 530, width: 50, height: 68 },
-      { type: 'locker', x: 1475, y: 650, width: 48, height: 64 }
-    ];
-
-    // Non-colliding decorative objects (floor grates, puddles, pipes, rugs/mats)
-    world.decorations = [
-      { type: 'grate', x: 195, y: 615, width: 44, height: 44 },
-      { type: 'puddle', x: 465, y: 425, width: 78, height: 46 },
-      { type: 'grate', x: 760, y: 335, width: 44, height: 44 },
-      { type: 'puddle', x: 1060, y: 435, width: 84, height: 48 },
-      { type: 'mat', x: 1420, y: 418, width: 58, height: 64 },
-      { type: 'pipe', x: 60, y: 62, width: 240, height: 10 },
-      { type: 'pipe', x: 640, y: 62, width: 270, height: 10 },
-      { type: 'pipe', x: 960, y: 62, width: 260, height: 10 }
-    ];
-
-    resetKeys();
+    loadLevel(1);
 
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
@@ -176,6 +89,178 @@
     document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => openScreen(button.dataset.screen)));
     backButton.addEventListener('click', returnToMenu);
     requestAnimationFrame(gameLoop);
+  }
+  function loadLevel(levelNum) {
+    currentLevel = levelNum;
+    const outerWalls = [
+      { x: 0, y: 0, width: 1600, height: 55 },
+      { x: 0, y: 845, width: 1600, height: 55 },
+      { x: 0, y: 0, width: 55, height: 900 },
+      { x: 1545, y: 0, width: 55, height: 900 }
+    ];
+
+    if (levelNum === 2) {
+      world.walls = [
+        ...outerWalls,
+        // Dense Level 2 maze corridors
+        { x: 250, y: 55, width: 32, height: 270 },
+        { x: 250, y: 425, width: 32, height: 280 },
+        { x: 55, y: 310, width: 115, height: 30 },
+        { x: 135, y: 580, width: 115, height: 30 },
+
+        { x: 480, y: 150, width: 32, height: 320 },
+        { x: 480, y: 570, width: 32, height: 275 },
+        { x: 282, y: 210, width: 110, height: 30 },
+        { x: 360, y: 440, width: 120, height: 30 },
+
+        { x: 740, y: 55, width: 32, height: 240 },
+        { x: 740, y: 395, width: 32, height: 300 },
+        { x: 512, y: 295, width: 140, height: 30 },
+        { x: 590, y: 665, width: 150, height: 30 },
+
+        { x: 1010, y: 140, width: 32, height: 340 },
+        { x: 1010, y: 580, width: 32, height: 265 },
+        { x: 772, y: 210, width: 145, height: 30 },
+        { x: 860, y: 470, width: 150, height: 30 },
+
+        // Challenging winding exit route on the far east
+        { x: 1270, y: 55, width: 32, height: 320 },
+        { x: 1270, y: 475, width: 32, height: 370 },
+        { x: 1042, y: 310, width: 140, height: 30 },
+        { x: 1302, y: 220, width: 150, height: 30 },
+        { x: 1380, y: 560, width: 165, height: 30 }
+      ];
+
+      world.objects = [
+        { type: 'boiler', x: 75, y: 75, width: 95, height: 70 },
+        { type: 'crate', x: 75, y: 760, width: 50, height: 50 },
+        { type: 'crate', x: 130, y: 768, width: 42, height: 42 },
+        { type: 'shelf', x: 315, y: 75, width: 140, height: 38 },
+        { type: 'crate', x: 315, y: 680, width: 52, height: 52 },
+        { type: 'workbench', x: 545, y: 75, width: 165, height: 44 },
+        { type: 'table', x: 565, y: 425, width: 120, height: 58 },
+        { type: 'crate', x: 810, y: 75, width: 50, height: 50 },
+        { type: 'crate', x: 865, y: 80, width: 44, height: 44 },
+        { type: 'shelf', x: 795, y: 775, width: 185, height: 40 },
+        { type: 'table', x: 1090, y: 125, width: 120, height: 56 },
+        { type: 'crate', x: 1120, y: 660, width: 54, height: 54 },
+        { type: 'shelf', x: 1330, y: 775, width: 180, height: 40 },
+        { type: 'crate', x: 1440, y: 310, width: 54, height: 54 }
+      ];
+
+      world.hidingSpots = [
+        { type: 'locker', x: 195, y: 480, width: 46, height: 64 },
+        { type: 'wardrobe', x: 420, y: 260, width: 50, height: 68 },
+        { type: 'locker', x: 420, y: 750, width: 46, height: 64 },
+        { type: 'wardrobe', x: 680, y: 520, width: 50, height: 68 },
+        { type: 'locker', x: 950, y: 250, width: 48, height: 64 },
+        { type: 'wardrobe', x: 1210, y: 400, width: 50, height: 68 },
+        { type: 'locker', x: 1480, y: 620, width: 48, height: 64 }
+      ];
+
+      world.decorations = [
+        { type: 'grate', x: 170, y: 660, width: 44, height: 44 },
+        { type: 'puddle', x: 350, y: 345, width: 78, height: 46 },
+        { type: 'grate', x: 610, y: 205, width: 44, height: 44 },
+        { type: 'puddle', x: 870, y: 345, width: 84, height: 48 },
+        { type: 'grate', x: 1140, y: 460, width: 44, height: 44 },
+        { type: 'mat', x: 1425, y: 110, width: 58, height: 64 },
+        { type: 'pipe', x: 60, y: 62, width: 180, height: 10 },
+        { type: 'pipe', x: 780, y: 62, width: 220, height: 10 }
+      ];
+
+      world.exit = { x: 1490, y: 86, width: 46, height: 112, locked: true, open: false };
+      player.x = 140; player.y = 700;
+      creature.x = 640; creature.y = 350;
+      creature.waypoints = [
+        { x: 640, y: 350 },
+        { x: 360, y: 350 },
+        { x: 360, y: 600 },
+        { x: 640, y: 600 },
+        { x: 920, y: 360 },
+        { x: 1150, y: 360 },
+        { x: 1150, y: 600 },
+        { x: 920, y: 600 }
+      ];
+    } else {
+      world.walls = [
+        ...outerWalls,
+        { x: 310, y: 55, width: 34, height: 260 },
+        { x: 310, y: 425, width: 34, height: 180 },
+        { x: 310, y: 715, width: 34, height: 130 },
+        { x: 55, y: 470, width: 155, height: 32 },
+        { x: 600, y: 55, width: 34, height: 230 },
+        { x: 600, y: 395, width: 34, height: 450 },
+        { x: 634, y: 255, width: 150, height: 32 },
+        { x: 420, y: 560, width: 180, height: 32 },
+        { x: 920, y: 55, width: 34, height: 340 },
+        { x: 920, y: 505, width: 34, height: 340 },
+        { x: 954, y: 363, width: 170, height: 32 },
+        { x: 1230, y: 55, width: 34, height: 250 },
+        { x: 1230, y: 415, width: 34, height: 430 },
+        { x: 1264, y: 273, width: 140, height: 32 },
+        { x: 1264, y: 590, width: 150, height: 32 }
+      ];
+
+      world.objects = [
+        { type: 'boiler', x: 75, y: 525, width: 95, height: 70 },
+        { type: 'crate', x: 75, y: 760, width: 52, height: 52 },
+        { type: 'crate', x: 133, y: 768, width: 44, height: 44 },
+        { type: 'shelf', x: 75, y: 75, width: 180, height: 38 },
+        { type: 'crate', x: 75, y: 135, width: 48, height: 48 },
+        { type: 'crate', x: 75, y: 190, width: 48, height: 48 },
+        { type: 'crate', x: 225, y: 350, width: 56, height: 56 },
+        { type: 'table', x: 400, y: 130, width: 130, height: 58 },
+        { type: 'crate', x: 365, y: 750, width: 50, height: 50 },
+        { type: 'shelf', x: 430, y: 775, width: 145, height: 40 },
+        { type: 'crate', x: 660, y: 690, width: 54, height: 54 },
+        { type: 'crate', x: 720, y: 700, width: 46, height: 46 },
+        { type: 'workbench', x: 675, y: 75, width: 195, height: 46 },
+        { type: 'table', x: 745, y: 450, width: 120, height: 64 },
+        { type: 'shelf', x: 980, y: 75, width: 205, height: 40 },
+        { type: 'crate', x: 1015, y: 175, width: 52, height: 52 },
+        { type: 'crate', x: 1075, y: 180, width: 44, height: 44 },
+        { type: 'shelf', x: 980, y: 775, width: 210, height: 40 },
+        { type: 'crate', x: 1135, y: 660, width: 54, height: 54 },
+        { type: 'crate', x: 1310, y: 90, width: 54, height: 54 },
+        { type: 'crate', x: 1370, y: 98, width: 44, height: 44 },
+        { type: 'shelf', x: 1320, y: 775, width: 180, height: 40 }
+      ];
+
+      world.hidingSpots = [
+        { type: 'locker', x: 248, y: 520, width: 46, height: 64 },
+        { type: 'wardrobe', x: 535, y: 310, width: 50, height: 68 },
+        { type: 'locker', x: 855, y: 190, width: 48, height: 64 },
+        { type: 'wardrobe', x: 975, y: 530, width: 50, height: 68 },
+        { type: 'locker', x: 1475, y: 650, width: 48, height: 64 }
+      ];
+
+      world.decorations = [
+        { type: 'grate', x: 195, y: 615, width: 44, height: 44 },
+        { type: 'puddle', x: 465, y: 425, width: 78, height: 46 },
+        { type: 'grate', x: 760, y: 335, width: 44, height: 44 },
+        { type: 'puddle', x: 1060, y: 435, width: 84, height: 48 },
+        { type: 'mat', x: 1420, y: 418, width: 58, height: 64 },
+        { type: 'pipe', x: 60, y: 62, width: 240, height: 10 },
+        { type: 'pipe', x: 640, y: 62, width: 270, height: 10 },
+        { type: 'pipe', x: 960, y: 62, width: 260, height: 10 }
+      ];
+
+      world.exit = { x: 1490, y: 394, width: 46, height: 112, locked: true, open: false };
+      player.x = 180; player.y = 690;
+      creature.x = 780; creature.y = 410;
+      creature.waypoints = [
+        { x: 780, y: 410 },
+        { x: 470, y: 410 },
+        { x: 470, y: 660 },
+        { x: 780, y: 660 },
+        { x: 1080, y: 460 },
+        { x: 1080, y: 260 },
+        { x: 780, y: 310 }
+      ];
+    }
+
+    resetKeys();
   }
   function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><div class="level-card">01<br><small>THE BASEMENT</small></div><div class="level-card locked">02<br><small>LOCKED</small></div><div class="level-card locked">03<br><small>LOCKED</small></div></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data=screens[screen]; panelEyebrow.textContent=data[0]; panelTitle.textContent=data[1]; panelContent.innerHTML=data[2]; mainMenu.hidden=true; screenPanel.hidden=false; }
   function returnToMenu() { screenPanel.hidden = true; mainMenu.hidden = false; }
@@ -219,12 +304,23 @@
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
   function resetKeys() {
-    world.keys = [
-      { id: 'key-1', x: 185, y: 175, collected: false },
-      { id: 'key-2', x: 470, y: 710, collected: false },
-      { id: 'key-3', x: 775, y: 175, collected: false },
-      { id: 'key-4', x: 1085, y: 715, collected: false }
-    ];
+    if (currentLevel === 2) {
+      world.keys = [
+        { id: 'l2-key-1', x: 155, y: 205, collected: false },
+        { id: 'l2-key-2', x: 365, y: 155, collected: false },
+        { id: 'l2-key-3', x: 625, y: 765, collected: false },
+        { id: 'l2-key-4', x: 890, y: 155, collected: false },
+        { id: 'l2-key-5', x: 1150, y: 765, collected: false },
+        { id: 'l2-key-6', x: 1445, y: 430, collected: false }
+      ];
+    } else {
+      world.keys = [
+        { id: 'key-1', x: 185, y: 175, collected: false },
+        { id: 'key-2', x: 470, y: 710, collected: false },
+        { id: 'key-3', x: 775, y: 175, collected: false },
+        { id: 'key-4', x: 1085, y: 715, collected: false }
+      ];
+    }
     world.keyAnimations = [];
     world.exit.locked = true;
     world.exit.open = false;
@@ -245,9 +341,10 @@
     }
   }
   function resetGame() {
-    player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
-    creature.x = 780; creature.y = 410; creature.lastX = 780; creature.lastY = 410; creature.waypointIndex = 0; creature.patrolDir = 1; creature.detected = false; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
-    elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys();
+    loadLevel(currentLevel);
+    player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
+    creature.lastX = creature.x; creature.lastY = creature.y; creature.waypointIndex = 0; creature.patrolDir = 1; creature.detected = false; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
+    elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE';
   }
   function findNearbyHidingSpot() {
     return world.hidingSpots.find(h => {
