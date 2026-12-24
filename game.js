@@ -26,7 +26,7 @@
     decorations: [],
     keys: [],
     keyAnimations: [],
-    exit: { x: 1490, y: 394, width: 46, height: 112, locked: true }
+    exit: { x: 1490, y: 394, width: 46, height: 112, locked: true, open: false }
   };
   const player = {
     x: 180,
@@ -44,7 +44,7 @@
     hiding: false,
     collision: { width: 18, height: 12, offsetY: 13 }
   };
-  let lastTime = 0, paused = false, completed = false, elapsed = 0;
+  let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0;
 
   function initialize() {
     world.walls = [
@@ -149,7 +149,7 @@
   function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><div class="level-card">01<br><small>THE BASEMENT</small></div><div class="level-card locked">02<br><small>LOCKED</small></div><div class="level-card locked">03<br><small>LOCKED</small></div></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data=screens[screen]; panelEyebrow.textContent=data[0]; panelTitle.textContent=data[1]; panelContent.innerHTML=data[2]; mainMenu.hidden=true; screenPanel.hidden=false; }
   function returnToMenu() { screenPanel.hidden = true; mainMenu.hidden = false; }
   function resizeCanvas() { const ratio = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect(); canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio); ctx.setTransform(canvas.width / world.width, 0, 0, canvas.height / world.height, 0, 0); }
-  function onKeyDown(event) { const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (event.key === 'Escape' && !completed) togglePause(); }
+  function onKeyDown(event) { const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','E','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'e' && !paused && !completed) interactWithDoor(); if (event.key === 'Escape' && !completed) togglePause(); }
   function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
@@ -162,6 +162,9 @@
     ];
     world.keyAnimations = [];
     world.exit.locked = true;
+    world.exit.open = false;
+    doorMessage = '';
+    doorMessageTimer = 0;
     updateKeysHud();
   }
   function updateKeysHud() {
@@ -177,6 +180,22 @@
     }
   }
   function resetGame() { player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false; elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys(); }
+  function isNearExit() {
+    const e = world.exit;
+    return player.x + player.radius > e.x - 24 && player.x - player.radius < e.x + e.width + 24 && player.y > e.y - 24 && player.y < e.y + e.height + 24;
+  }
+  function interactWithDoor() {
+    if (!isNearExit()) return;
+    if (world.exit.locked) {
+      const remaining = world.keys.filter(k => !k.collected).length;
+      doorMessage = `LOCKED — ${remaining} key${remaining === 1 ? '' : 's'} missing`;
+      doorMessageTimer = 2.0;
+      statusText.textContent = 'DOOR LOCKED';
+    } else {
+      world.exit.open = true;
+      finishGame();
+    }
+  }
   function overlapsRect(left, right, top, bottom, rect) { return right > rect.x && left < rect.x + rect.width && bottom > rect.y && top < rect.y + rect.height; }
   function collides(x, y) { const box = player.collision; const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)); }
   function update(delta) {
@@ -218,12 +237,16 @@
       anim.timer += delta;
       return anim.timer < anim.duration;
     });
-    const nearExit = player.x + player.radius > world.exit.x && player.x - player.radius < world.exit.x + world.exit.width && player.y > world.exit.y && player.y < world.exit.y + world.exit.height;
-    if (nearExit) {
+    if (doorMessageTimer > 0) doorMessageTimer = Math.max(0, doorMessageTimer - delta);
+    const touchingExit = player.x + player.radius > world.exit.x && player.x - player.radius < world.exit.x + world.exit.width && player.y > world.exit.y && player.y < world.exit.y + world.exit.height;
+    if (touchingExit) {
       if (world.exit.locked) {
+        const remaining = world.keys.filter(k => !k.collected).length;
+        doorMessage = `LOCKED — ${remaining} key${remaining === 1 ? '' : 's'} missing`;
+        doorMessageTimer = 1.2;
         statusText.textContent = 'DOOR LOCKED';
-        objectiveText.textContent = 'Service door is locked';
       } else {
+        world.exit.open = true;
         finishGame();
       }
     }
@@ -378,9 +401,9 @@
   }
   function drawExit() {
     const e = world.exit;
-    ctx.fillStyle = '#35181a';
+    ctx.fillStyle = e.open ? '#182b20' : (e.locked ? '#35181a' : '#1e3828');
     ctx.fillRect(e.x, e.y, e.width, e.height);
-    ctx.strokeStyle = '#b84b45';
+    ctx.strokeStyle = e.locked ? '#b84b45' : '#5cb874';
     ctx.lineWidth = 2;
     ctx.strokeRect(e.x, e.y, e.width, e.height);
     ctx.fillStyle = '#d8c9a6';
@@ -394,6 +417,33 @@
       ctx.fillRect(e.x + e.width / 2 - 7, e.y + e.height / 2 - 4, 14, 12);
       ctx.strokeStyle = '#c4a862';
       ctx.beginPath(); ctx.arc(e.x + e.width / 2, e.y + e.height / 2 - 4, 5, Math.PI, 0); ctx.stroke();
+    } else {
+      // Green unlocked indicator
+      ctx.fillStyle = '#5cb874';
+      ctx.beginPath(); ctx.arc(e.x + e.width / 2, e.y + 28, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (doorMessageTimer > 0 && doorMessage) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 18, 19, 0.88)';
+      ctx.fillRect(e.x - 155, e.y - 36, 200, 24);
+      ctx.strokeStyle = '#b84b45';
+      ctx.strokeRect(e.x - 155, e.y - 36, 200, 24);
+      ctx.fillStyle = '#f2ded8';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(doorMessage, e.x - 55, e.y - 20);
+      ctx.restore();
+    } else if (isNearExit() && !completed) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 18, 19, 0.85)';
+      ctx.fillRect(e.x - 135, e.y - 36, 175, 24);
+      ctx.strokeStyle = e.locked ? '#b84b45' : '#5cb874';
+      ctx.strokeRect(e.x - 135, e.y - 36, 175, 24);
+      ctx.fillStyle = '#e6e2d5';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.locked ? '[E] Inspect (Locked)' : '[E] Open & Escape', e.x - 47, e.y - 20);
+      ctx.restore();
     }
   }
   function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); ctx.translate(player.x, player.y); ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle='rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0,0,120+Math.sin(elapsed*4)*4,0,Math.PI*2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle='#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillStyle='#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle='#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
