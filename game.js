@@ -438,7 +438,7 @@
       }
     }
   }
-  function finishGame() { completed = true; overlay.hidden = false; overlayTitle.textContent = 'CASE CLOSED'; overlayMessage.textContent = 'You found the service door. The signal ends here.'; statusText.textContent = 'EXIT LOCATED'; objectiveText.textContent = 'Basement escaped'; }
+  function finishGame() { completed = true; overlay.hidden = false; overlayTitle.textContent = 'LEVEL 1 COMPLETE'; overlayMessage.textContent = 'You unlocked the service door and escaped the basement.'; statusText.textContent = 'EXIT LOCATED'; objectiveText.textContent = 'Basement escaped'; }
   function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawKeys(); drawExit(); drawCreature(); drawPlayer(); drawKeyAnimations(); drawVignette(); }
   function drawBasement() {
     ctx.fillStyle = '#15191a';
