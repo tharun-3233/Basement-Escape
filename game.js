@@ -214,7 +214,7 @@
       osc.stop(now + 0.13);
     }
   }
-  function onKeyDown(event) { ensureAudio(); const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','E','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'e' && !paused && !completed) interactWithDoor(); if (event.key === 'Escape' && !completed) togglePause(); }
+  function onKeyDown(event) { ensureAudio(); const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','E','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'e' && !paused && !completed) { if (!toggleHiding()) interactWithDoor(); } if (event.key === 'Escape' && !completed) togglePause(); }
   function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
@@ -248,6 +248,26 @@
     player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
     creature.x = 780; creature.y = 410; creature.lastX = 780; creature.lastY = 410; creature.waypointIndex = 0; creature.patrolDir = 1; creature.detected = false; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
     elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys();
+  }
+  function findNearbyHidingSpot() {
+    return world.hidingSpots.find(h => {
+      const cx = h.x + h.width / 2;
+      const cy = h.y + h.height / 2;
+      return Math.hypot(player.x - cx, player.y - cy) < 52;
+    });
+  }
+  function toggleHiding() {
+    if (player.hiding) {
+      player.hiding = false;
+      statusText.textContent = creature.detected ? 'CREATURE ALERTED' : 'SIGNAL ACTIVE';
+      return true;
+    }
+    const spot = findNearbyHidingSpot();
+    if (!spot) return false;
+    player.hiding = true;
+    player.animationState = 'idle';
+    statusText.textContent = 'HIDDEN';
+    return true;
   }
   function isNearExit() {
     const e = world.exit;
@@ -364,25 +384,27 @@
   function update(delta) {
     if (paused || completed) return;
     elapsed += delta;
-    let dx = 0, dy = 0;
-    if (keys.has('a') || keys.has('arrowleft')) dx--;
-    if (keys.has('d') || keys.has('arrowright')) dx++;
-    if (keys.has('w') || keys.has('arrowup')) dy--;
-    if (keys.has('s') || keys.has('arrowdown')) dy++;
-    const moving = dx !== 0 || dy !== 0;
-    if (moving) {
-      if (Math.abs(dx) > Math.abs(dy)) player.direction = dx < 0 ? 'left' : 'right';
-      else player.direction = dy < 0 ? 'up' : 'down';
+    if (!player.hiding) {
+      let dx = 0, dy = 0;
+      if (keys.has('a') || keys.has('arrowleft')) dx--;
+      if (keys.has('d') || keys.has('arrowright')) dx++;
+      if (keys.has('w') || keys.has('arrowup')) dy--;
+      if (keys.has('s') || keys.has('arrowdown')) dy++;
+      const moving = dx !== 0 || dy !== 0;
+      if (moving) {
+        if (Math.abs(dx) > Math.abs(dy)) player.direction = dx < 0 ? 'left' : 'right';
+        else player.direction = dy < 0 ? 'up' : 'down';
+      }
+      const running = moving && player.runningEnabled && keys.has('shift');
+      const length = Math.hypot(dx, dy) || 1;
+      const speed = running ? player.runSpeed : player.speed;
+      const moveX = dx / length * speed * delta, moveY = dy / length * speed * delta;
+      if (!collides(player.x + moveX, player.y)) player.x += moveX;
+      if (!collides(player.x, player.y + moveY)) player.y += moveY;
+      player.animationState = moving ? (running ? 'running' : 'walking') : 'idle';
+      player.animationTimer += delta * (running ? 13 : moving ? 9 : 3);
+      if (player.animationTimer >= 1) { player.animationFrame = (player.animationFrame + 1) % 4; player.animationTimer = 0; }
     }
-    const running = moving && player.runningEnabled && keys.has('shift');
-    const length = Math.hypot(dx, dy) || 1;
-    const speed = running ? player.runSpeed : player.speed;
-    const moveX = dx / length * speed * delta, moveY = dy / length * speed * delta;
-    if (!collides(player.x + moveX, player.y)) player.x += moveX;
-    if (!collides(player.x, player.y + moveY)) player.y += moveY;
-    player.animationState = moving ? (running ? 'running' : 'walking') : 'idle';
-    player.animationTimer += delta * (running ? 13 : moving ? 9 : 3);
-    if (player.animationTimer >= 1) { player.animationFrame = (player.animationFrame + 1) % 4; player.animationTimer = 0; }
 
     // Key collection check (prevent collecting the same key twice)
     world.keys.forEach(key => {
@@ -483,6 +505,23 @@
         ctx.stroke();
       }
     });
+
+    const nearbySpot = !completed ? findNearbyHidingSpot() : null;
+    if (nearbySpot || player.hiding) {
+      const spot = nearbySpot || findNearbyHidingSpot();
+      if (spot) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 18, 19, 0.85)';
+        ctx.fillRect(spot.x - 42, spot.y - 30, spot.width + 84, 22);
+        ctx.strokeStyle = player.hiding ? '#6ab09a' : '#8ea1a6';
+        ctx.strokeRect(spot.x - 42, spot.y - 30, spot.width + 84, 22);
+        ctx.fillStyle = player.hiding ? '#9be0ca' : '#e6e2d5';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(player.hiding ? 'HIDING — [E] Leave' : '[E] Hide', spot.x + spot.width / 2, spot.y - 15);
+        ctx.restore();
+      }
+    }
 
     // Solid furniture, boxes, and storage areas
     world.objects.forEach(o => {
@@ -690,7 +729,7 @@
       ctx.restore();
     }
   }
-  function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); ctx.translate(player.x, player.y); ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle='rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0,0,120+Math.sin(elapsed*4)*4,0,Math.PI*2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle='#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillStyle='#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle='#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
+  function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); if (player.hiding) ctx.globalAlpha = 0.35; ctx.translate(player.x, player.y); ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle='rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0,0,120+Math.sin(elapsed*4)*4,0,Math.PI*2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle='#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillStyle='#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle='#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
   function drawVignette() { const gradient=ctx.createRadialGradient(player.x,player.y,90,player.x,player.y,650); gradient.addColorStop(0,'rgba(0,0,0,0)'); gradient.addColorStop(1,'rgba(0,0,0,.78)'); ctx.fillStyle=gradient; ctx.fillRect(0,0,world.width,world.height); }
   function gameLoop(timestamp) { const delta = Math.min((timestamp-lastTime)/1000 || 0, .05); lastTime=timestamp; update(delta); render(); requestAnimationFrame(gameLoop); }
   initialize();
