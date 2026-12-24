@@ -7,6 +7,7 @@
   const overlayTitle = document.getElementById('overlayTitle');
   const overlayMessage = document.getElementById('overlayMessage');
   const restartButton = document.getElementById('restartButton');
+  const resumeButton = document.getElementById('resumeButton');
   const menuButton = document.getElementById('menuButton');
   const statusText = document.getElementById('statusText');
   const objectiveText = document.getElementById('objectiveText');
@@ -15,6 +16,7 @@
   const scoreHud = document.getElementById('scoreHud');
   const levelHud = document.getElementById('levelHud');
   const alertHud = document.getElementById('alertHud');
+  const hudSoundBtn = document.getElementById('hudSoundBtn');
   const hudPauseBtn = document.getElementById('hudPauseBtn');
   const hudRestartBtn = document.getElementById('hudRestartBtn');
   const assistantToggle = document.getElementById('assistantToggle');
@@ -58,7 +60,7 @@
     hiding: false,
     collision: { width: 18, height: 12, offsetY: 13 }
   };
-  let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0, currentLevel = 1, score = 0, timeLimit = 0, remainingTime = 0;
+  let lastTime = 0, paused = true, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0, currentLevel = 1, score = 0, timeLimit = 0, remainingTime = 0, screenState = 'MAIN_MENU';
   let audioCtx = null, masterGain = null, ambienceStarted = false, masterVolume = 0.7, muted = false;
   const creature = {
     x: 780,
@@ -100,10 +102,13 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearInput);
     restartButton.addEventListener('click', resetGame);
-    hudPauseBtn.addEventListener('click', () => { if (!completed) togglePause(); });
+    resumeButton.addEventListener('click', () => { if (paused && !completed) togglePause(); });
+    menuButton.addEventListener('click', returnToMenu);
+    hudSoundBtn.addEventListener('click', () => { ensureAudio(); toggleMute(); });
+    hudPauseBtn.addEventListener('click', () => { if (!completed && screenState.startsWith('LEVEL_')) togglePause(); });
     hudRestartBtn.addEventListener('click', resetGame);
     initAssistant();
-    menuButton.addEventListener('click', () => { resetGame(); mainMenu.hidden = false; });
+    setScreenState('MAIN_MENU');
     document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => openScreen(button.dataset.screen)));
     backButton.addEventListener('click', returnToMenu);
     requestAnimationFrame(gameLoop);
@@ -479,8 +484,53 @@
     resetKeys();
     updateScoreAndTimerHud();
   }
-  function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><button type="button" class="level-card" data-level="1">01<br><small>THE BASEMENT</small></button><button type="button" class="level-card" data-level="2">02<br><small>DEEP STORAGE</small></button><button type="button" class="level-card" data-level="3">03<br><small>SUB-BASEMENT</small></button></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data = screens[screen]; panelEyebrow.textContent = data[0]; panelTitle.textContent = data[1]; panelContent.innerHTML = data[2]; mainMenu.hidden = true; screenPanel.hidden = false; }
-  function returnToMenu() { screenPanel.hidden = true; mainMenu.hidden = false; }
+  function setScreenState(state) {
+    screenState = state;
+    const isPlaying = state === 'LEVEL_1' || state === 'LEVEL_2' || state === 'LEVEL_3';
+    mainMenu.hidden = state !== 'MAIN_MENU';
+    screenPanel.hidden = !(state === 'TUTORIAL' || state === 'LEVEL_SELECT' || state === 'RULES' || state === 'SETTINGS' || state === 'CREDITS');
+    overlay.hidden = !(state === 'PAUSED' || state === 'GAME_OVER' || state === 'VICTORY');
+    resumeButton.hidden = state !== 'PAUSED';
+    paused = !isPlaying;
+  }
+  function openScreen(screen) {
+    if (screen === 'play') {
+      if (completed) resetGame();
+      setScreenState(`LEVEL_${currentLevel}`);
+      return;
+    }
+    const screens = {
+      tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">Welcome to <strong>Basement Escape</strong>. Collect all keys and unlock the service door without getting caught.</p><ol class="panel-list"><li><strong>Move &amp; Sprint:</strong> Use <strong>WASD</strong> or <strong>Arrow keys</strong> to move, and hold <strong>Shift</strong> to sprint.</li><li><strong>Keys &amp; Exit:</strong> Touch keys to collect them. Press <strong>E</strong> at the unlocked service door to escape.</li><li><strong>Hide &amp; Stealth:</strong> Stand near a locker or wardrobe and press <strong>E</strong> to hide.</li><li><strong>Controls:</strong> Press <strong>M</strong> to toggle sound and <strong>ESC</strong> to pause.</li></ol><div class="overlay-actions" style="margin-top:16px;"><button type="button" id="tutorialStartBtn">Start Game</button><button type="button" id="tutorialMenuBtn">Main Menu</button></div>'],
+      levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><button type="button" class="level-card" data-level="1">01<br><small>THE BASEMENT</small></button><button type="button" class="level-card" data-level="2">02<br><small>DEEP STORAGE</small></button><button type="button" class="level-card" data-level="3">03<br><small>SUB-BASEMENT</small></button></div>'],
+      rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'],
+      settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input id="volumeSlider" type="range" min="0" max="100" value="70"></label>'],
+      credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>']
+    };
+    const data = screens[screen];
+    panelEyebrow.textContent = data[0];
+    panelTitle.textContent = data[1];
+    panelContent.innerHTML = data[2];
+    const stateMap = { tutorial: 'TUTORIAL', levels: 'LEVEL_SELECT', rules: 'RULES', settings: 'SETTINGS', credits: 'CREDITS' };
+    setScreenState(stateMap[screen] || 'MAIN_MENU');
+
+    if (screen === 'tutorial') {
+      document.getElementById('tutorialStartBtn').addEventListener('click', () => { resetGame(); setScreenState(`LEVEL_${currentLevel}`); });
+      document.getElementById('tutorialMenuBtn').addEventListener('click', returnToMenu);
+    } else if (screen === 'levels') {
+      panelContent.querySelectorAll('[data-level]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentLevel = Number(btn.dataset.level);
+          resetGame();
+          setScreenState(`LEVEL_${currentLevel}`);
+        });
+      });
+    } else if (screen === 'settings') {
+      const slider = document.getElementById('volumeSlider');
+      slider.value = Math.round(masterVolume * 100);
+      slider.addEventListener('input', () => { ensureAudio(); setMasterVolume(Number(slider.value) / 100); });
+    }
+  }
+  function returnToMenu() { setScreenState('MAIN_MENU'); statusText.textContent = 'SIGNAL ACTIVE'; }
   function resizeCanvas() { const ratio = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect(); canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio); ctx.setTransform(canvas.width / world.width, 0, 0, canvas.height / world.height, 0, 0); }
   function ensureAudio() {
     if (!audioCtx) {
@@ -502,6 +552,7 @@
   function toggleMute() {
     muted = !muted;
     if (masterGain && audioCtx) masterGain.gain.setValueAtTime(muted ? 0 : masterVolume, audioCtx.currentTime);
+    hudSoundBtn.textContent = muted ? 'Sound: Off' : 'Sound: On';
     statusText.textContent = muted ? 'AUDIO MUTED' : 'SIGNAL ACTIVE';
   }
   function startAmbience() {
@@ -588,7 +639,17 @@
   function onKeyDown(event) { ensureAudio(); const controlKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'e', 'E', 'm', 'M', 'Shift', 'Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'm') toggleMute(); if (key === 'e' && !paused && !completed) { if (!toggleHiding()) interactWithDoor(); } if (event.key === 'Escape' && !completed) togglePause(); }
   function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
   function clearInput() { keys.clear(); }
-  function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
+  function togglePause() {
+    if (paused) {
+      setScreenState(`LEVEL_${currentLevel}`);
+      statusText.textContent = 'SIGNAL ACTIVE';
+    } else {
+      overlayTitle.textContent = 'PAUSED';
+      overlayMessage.textContent = 'Press Escape or Resume to continue.';
+      setScreenState('PAUSED');
+      statusText.textContent = 'SIGNAL SUSPENDED';
+    }
+  }
   function resetKeys() {
     if (currentLevel === 3) {
       world.keys = [
@@ -639,9 +700,9 @@
   }
   function gameOver(title, message) {
     completed = true;
-    overlay.hidden = false;
     overlayTitle.textContent = title;
     overlayMessage.textContent = `${message} Final Score: ${score}`;
+    setScreenState('GAME_OVER');
     statusText.textContent = 'SIGNAL LOST';
     objectiveText.textContent = 'Game over';
   }
@@ -720,7 +781,7 @@
     loadLevel(currentLevel);
     player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
     creature.lastX = creature.x; creature.lastY = creature.y; creature.waypointIndex = 0; creature.patrolDir = 1; creature.detected = false; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
-    elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE';
+    elapsed = 0; completed = false; setScreenState(`LEVEL_${currentLevel}`); statusText.textContent = 'SIGNAL ACTIVE';
   }
   function findNearbyHidingSpot() {
     return world.hidingSpots.find(h => {
@@ -959,9 +1020,9 @@
     const escapeBonus = 500 + (timeLimit > 0 ? Math.round(remainingTime * 10) : 0);
     score += escapeBonus;
     updateScoreAndTimerHud();
-    overlay.hidden = false;
     overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE`;
     overlayMessage.textContent = `Escaped in ${formatTime(elapsed)} • Final Score: ${score} (+${escapeBonus} escape bonus)`;
+    setScreenState('VICTORY');
     statusText.textContent = 'EXIT LOCATED';
     objectiveText.textContent = 'Basement escaped';
   }
