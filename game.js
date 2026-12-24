@@ -45,6 +45,32 @@
     collision: { width: 18, height: 12, offsetY: 13 }
   };
   let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0;
+  let audioCtx = null;
+  const creature = {
+    x: 780,
+    y: 410,
+    speed: 115,
+    chaseSpeed: 155,
+    detectionRange: 175,
+    direction: 'left',
+    animationState: 'walking',
+    animationFrame: 0,
+    animationTimer: 0,
+    stepSoundTimer: 0,
+    alertCooldown: 0,
+    pauseTimer: 0,
+    waypointIndex: 0,
+    waypoints: [
+      { x: 780, y: 410 },
+      { x: 470, y: 410 },
+      { x: 470, y: 660 },
+      { x: 780, y: 660 },
+      { x: 1080, y: 460 },
+      { x: 1080, y: 260 },
+      { x: 780, y: 310 }
+    ],
+    collision: { width: 22, height: 14, offsetY: 14 }
+  };
 
   function initialize() {
     world.walls = [
@@ -149,7 +175,41 @@
   function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><div class="level-card">01<br><small>THE BASEMENT</small></div><div class="level-card locked">02<br><small>LOCKED</small></div><div class="level-card locked">03<br><small>LOCKED</small></div></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data=screens[screen]; panelEyebrow.textContent=data[0]; panelTitle.textContent=data[1]; panelContent.innerHTML=data[2]; mainMenu.hidden=true; screenPanel.hidden=false; }
   function returnToMenu() { screenPanel.hidden = true; mainMenu.hidden = false; }
   function resizeCanvas() { const ratio = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect(); canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio); ctx.setTransform(canvas.width / world.width, 0, 0, canvas.height / world.height, 0, 0); }
-  function onKeyDown(event) { const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','E','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'e' && !paused && !completed) interactWithDoor(); if (event.key === 'Escape' && !completed) togglePause(); }
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playCreatureSound(type) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    if (type === 'growl') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(92, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.45);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    } else if (type === 'step') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(68, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.12);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+  }
+  function onKeyDown(event) { ensureAudio(); const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','E','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'e' && !paused && !completed) interactWithDoor(); if (event.key === 'Escape' && !completed) togglePause(); }
   function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
@@ -179,7 +239,11 @@
       objectiveText.textContent = `Collect all ${total} keys`;
     }
   }
-  function resetGame() { player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false; elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys(); }
+  function resetGame() {
+    player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
+    creature.x = 780; creature.y = 410; creature.waypointIndex = 0; creature.pauseTimer = 0; creature.animationState = 'walking'; creature.alertCooldown = 0;
+    elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys();
+  }
   function isNearExit() {
     const e = world.exit;
     return player.x + player.radius > e.x - 24 && player.x - player.radius < e.x + e.width + 24 && player.y > e.y - 24 && player.y < e.y + e.height + 24;
@@ -197,7 +261,67 @@
     }
   }
   function overlapsRect(left, right, top, bottom, rect) { return right > rect.x && left < rect.x + rect.width && bottom > rect.y && top < rect.y + rect.height; }
-  function collides(x, y) { const box = player.collision; const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)); }
+  function collidesForEntity(x, y, box) { const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)); }
+  function collides(x, y) { return collidesForEntity(x, y, player.collision); }
+  function updateCreature(delta) {
+    if (creature.alertCooldown > 0) creature.alertCooldown = Math.max(0, creature.alertCooldown - delta);
+    const distToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
+    const playerDetected = !player.hiding && distToPlayer <= creature.detectionRange;
+
+    if (playerDetected && creature.alertCooldown <= 0) {
+      playCreatureSound('growl');
+      creature.alertCooldown = 2.4;
+    }
+
+    let targetX, targetY, moveSpeed;
+    if (playerDetected) {
+      targetX = player.x;
+      targetY = player.y;
+      moveSpeed = creature.chaseSpeed;
+      creature.pauseTimer = 0;
+    } else {
+      if (creature.pauseTimer > 0) {
+        creature.pauseTimer -= delta;
+        creature.animationState = 'idle';
+        creature.animationTimer += delta * 2.5;
+        if (creature.animationTimer >= 1) { creature.animationFrame = (creature.animationFrame + 1) % 4; creature.animationTimer = 0; }
+        return;
+      }
+      const wp = creature.waypoints[creature.waypointIndex];
+      targetX = wp.x;
+      targetY = wp.y;
+      moveSpeed = creature.speed;
+      if (Math.hypot(targetX - creature.x, targetY - creature.y) < 14) {
+        creature.waypointIndex = (creature.waypointIndex + 1) % creature.waypoints.length;
+        creature.pauseTimer = 0.7;
+        return;
+      }
+    }
+
+    const dx = targetX - creature.x;
+    const dy = targetY - creature.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const stepX = (dx / dist) * moveSpeed * delta;
+    const stepY = (dy / dist) * moveSpeed * delta;
+    let moved = false;
+    if (!collidesForEntity(creature.x + stepX, creature.y, creature.collision)) { creature.x += stepX; moved = true; }
+    if (!collidesForEntity(creature.x, creature.y + stepY, creature.collision)) { creature.y += stepY; moved = true; }
+
+    if (Math.abs(dx) > Math.abs(dy)) creature.direction = dx < 0 ? 'left' : 'right';
+    else creature.direction = dy < 0 ? 'up' : 'down';
+
+    creature.animationState = moved ? 'walking' : 'idle';
+    creature.animationTimer += delta * (moved ? 7 : 2.5);
+    if (creature.animationTimer >= 1) { creature.animationFrame = (creature.animationFrame + 1) % 4; creature.animationTimer = 0; }
+
+    if (moved) {
+      creature.stepSoundTimer += delta;
+      if (creature.stepSoundTimer >= 0.55) {
+        creature.stepSoundTimer = 0;
+        if (distToPlayer < 420) playCreatureSound('step');
+      }
+    }
+  }
   function update(delta) {
     if (paused || completed) return;
     elapsed += delta;
@@ -237,6 +361,8 @@
       anim.timer += delta;
       return anim.timer < anim.duration;
     });
+
+    updateCreature(delta);
     if (doorMessageTimer > 0) doorMessageTimer = Math.max(0, doorMessageTimer - delta);
     const touchingExit = player.x + player.radius > world.exit.x && player.x - player.radius < world.exit.x + world.exit.width && player.y > world.exit.y && player.y < world.exit.y + world.exit.height;
     if (touchingExit) {
@@ -252,7 +378,7 @@
     }
   }
   function finishGame() { completed = true; overlay.hidden = false; overlayTitle.textContent = 'CASE CLOSED'; overlayMessage.textContent = 'You found the service door. The signal ends here.'; statusText.textContent = 'EXIT LOCATED'; objectiveText.textContent = 'Basement escaped'; }
-  function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawKeys(); drawExit(); drawPlayer(); drawKeyAnimations(); drawVignette(); }
+  function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawKeys(); drawExit(); drawCreature(); drawPlayer(); drawKeyAnimations(); drawVignette(); }
   function drawBasement() {
     ctx.fillStyle = '#15191a';
     ctx.fillRect(0, 0, world.width, world.height);
@@ -445,6 +571,69 @@
       ctx.fillText(e.locked ? '[E] Inspect (Locked)' : '[E] Open & Escape', e.x - 47, e.y - 20);
       ctx.restore();
     }
+  }
+  function drawCreature() {
+    const c = creature;
+    const distToPlayer = Math.hypot(player.x - c.x, player.y - c.y);
+    const alerted = !player.hiding && distToPlayer <= c.detectionRange;
+    const bob = c.animationState === 'idle' ? Math.sin(elapsed * 2.4) * 1.6 : Math.sin(c.animationFrame * Math.PI / 2) * 2.6;
+    const stride = c.animationState === 'idle' ? 0 : (c.animationFrame % 2 ? 2 : -2);
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    // Visible detection range
+    ctx.fillStyle = alerted ? 'rgba(184, 58, 52, 0.10)' : 'rgba(155, 52, 48, 0.05)';
+    ctx.beginPath();
+    ctx.arc(0, 0, c.detectionRange, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = alerted ? 'rgba(217, 72, 65, 0.45)' : 'rgba(184, 75, 69, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.beginPath();
+    ctx.ellipse(0, 20, 20, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(0, bob);
+    const facing = c.direction === 'left' ? -1 : 1;
+    ctx.scale(facing, 1);
+
+    // Tattered dark cloak/torso
+    ctx.fillStyle = '#0e1112';
+    ctx.beginPath();
+    ctx.moveTo(-14, 18);
+    ctx.lineTo(-10, -10);
+    ctx.lineTo(10, -10);
+    ctx.lineTo(14, 18);
+    ctx.lineTo(6, 14);
+    ctx.lineTo(0, 20);
+    ctx.lineTo(-6, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Elongated arms
+    ctx.strokeStyle = '#1d2224';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-10, -4); ctx.lineTo(-18 + stride, 10);
+    ctx.moveTo(10, -4); ctx.lineTo(18 - stride, 10);
+    ctx.stroke();
+
+    // Gaunt head & glowing eyes
+    ctx.fillStyle = '#171b1c';
+    ctx.beginPath();
+    ctx.ellipse(0, -16, 10, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = alerted ? '#ff4d45' : '#c9433d';
+    ctx.fillRect(2, -19, 3.5, 3);
+    ctx.fillRect(-4, -19, 3.5, 3);
+
+    ctx.restore();
   }
   function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); ctx.translate(player.x, player.y); ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle='rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0,0,120+Math.sin(elapsed*4)*4,0,Math.PI*2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle='#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillStyle='#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle='#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
   function drawVignette() { const gradient=ctx.createRadialGradient(player.x,player.y,90,player.x,player.y,650); gradient.addColorStop(0,'rgba(0,0,0,0)'); gradient.addColorStop(1,'rgba(0,0,0,.78)'); ctx.fillStyle=gradient; ctx.fillRect(0,0,world.width,world.height); }
