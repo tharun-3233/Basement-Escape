@@ -64,6 +64,7 @@
     lastY: 410,
     waypointIndex: 0,
     patrolDir: 1,
+    detected: false,
     waypoints: [
       { x: 780, y: 410 },
       { x: 470, y: 410 },
@@ -245,7 +246,7 @@
   }
   function resetGame() {
     player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false;
-    creature.x = 780; creature.y = 410; creature.lastX = 780; creature.lastY = 410; creature.waypointIndex = 0; creature.patrolDir = 1; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
+    creature.x = 780; creature.y = 410; creature.lastX = 780; creature.lastY = 410; creature.waypointIndex = 0; creature.patrolDir = 1; creature.detected = false; creature.pauseTimer = 0; creature.stuckTimer = 0; creature.animationState = 'patrol'; creature.alertCooldown = 0;
     elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys();
   }
   function isNearExit() {
@@ -267,14 +268,32 @@
   function overlapsRect(left, right, top, bottom, rect) { return right > rect.x && left < rect.x + rect.width && bottom > rect.y && top < rect.y + rect.height; }
   function collidesForEntity(x, y, box) { const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)); }
   function collides(x, y) { return collidesForEntity(x, y, player.collision); }
+  function findNearestWaypoint() {
+    let bestIdx = 0, bestDist = Infinity;
+    creature.waypoints.forEach((wp, idx) => {
+      const d = Math.hypot(wp.x - creature.x, wp.y - creature.y);
+      if (d < bestDist) { bestDist = d; bestIdx = idx; }
+    });
+    return bestIdx;
+  }
   function updateCreature(delta) {
     if (creature.alertCooldown > 0) creature.alertCooldown = Math.max(0, creature.alertCooldown - delta);
     const distToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
-    const playerDetected = !player.hiding && distToPlayer <= creature.detectionRange;
+    const loseRange = creature.detected ? creature.detectionRange * 1.35 : creature.detectionRange;
+    const playerDetected = !player.hiding && distToPlayer <= loseRange;
 
-    if (playerDetected && creature.alertCooldown <= 0) {
-      playCreatureSound('growl');
-      creature.alertCooldown = 2.4;
+    if (playerDetected && !creature.detected) {
+      creature.detected = true;
+      statusText.textContent = 'CREATURE ALERTED';
+      if (creature.alertCooldown <= 0) {
+        playCreatureSound('growl');
+        creature.alertCooldown = 2.4;
+      }
+    } else if (!playerDetected && creature.detected) {
+      creature.detected = false;
+      creature.waypointIndex = findNearestWaypoint();
+      creature.pauseTimer = 0.4;
+      statusText.textContent = 'SIGNAL ACTIVE';
     }
 
     let targetX, targetY, moveSpeed;
@@ -594,8 +613,7 @@
   }
   function drawCreature() {
     const c = creature;
-    const distToPlayer = Math.hypot(player.x - c.x, player.y - c.y);
-    const alerted = !player.hiding && distToPlayer <= c.detectionRange;
+    const alerted = c.detected;
     const bob = c.animationState === 'idle' ? Math.sin(elapsed * 2.4) * 1.6 : Math.sin(c.animationFrame * Math.PI / 2) * (c.animationState === 'chase' ? 3.8 : 2.6);
     const stride = c.animationState === 'idle' ? 0 : (c.animationFrame % 2 ? (c.animationState === 'chase' ? 4 : 2) : (c.animationState === 'chase' ? -4 : -2));
 
@@ -654,6 +672,23 @@
     ctx.fillRect(-4, -19, 3.5, 3);
 
     ctx.restore();
+
+    if (alerted) {
+      const pulse = 1 + Math.sin(elapsed * 12) * 0.12;
+      ctx.save();
+      ctx.translate(c.x, c.y - 44);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = '#d94841';
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff5f2';
+      ctx.font = 'bold 15px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', 0, 1);
+      ctx.restore();
+    }
   }
   function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); ctx.translate(player.x, player.y); ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle='rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0,0,120+Math.sin(elapsed*4)*4,0,Math.PI*2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle='#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillStyle='#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle='#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
   function drawVignette() { const gradient=ctx.createRadialGradient(player.x,player.y,90,player.x,player.y,650); gradient.addColorStop(0,'rgba(0,0,0,0)'); gradient.addColorStop(1,'rgba(0,0,0,.78)'); ctx.fillStyle=gradient; ctx.fillRect(0,0,world.width,world.height); }
