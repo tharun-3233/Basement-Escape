@@ -17,6 +17,12 @@
   const alertHud = document.getElementById('alertHud');
   const hudPauseBtn = document.getElementById('hudPauseBtn');
   const hudRestartBtn = document.getElementById('hudRestartBtn');
+  const assistantToggle = document.getElementById('assistantToggle');
+  const assistantPanel = document.getElementById('assistantPanel');
+  const assistantClose = document.getElementById('assistantClose');
+  const assistantMessages = document.getElementById('assistantMessages');
+  const assistantForm = document.getElementById('assistantForm');
+  const assistantInput = document.getElementById('assistantInput');
   const mainMenu = document.getElementById('mainMenu');
   const screenPanel = document.getElementById('screenPanel');
   const panelEyebrow = document.getElementById('panelEyebrow');
@@ -96,6 +102,7 @@
     restartButton.addEventListener('click', resetGame);
     hudPauseBtn.addEventListener('click', () => { if (!completed) togglePause(); });
     hudRestartBtn.addEventListener('click', resetGame);
+    initAssistant();
     menuButton.addEventListener('click', () => { resetGame(); mainMenu.hidden = false; });
     document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => openScreen(button.dataset.screen)));
     backButton.addEventListener('click', returnToMenu);
@@ -462,6 +469,59 @@
     } else {
       objectiveText.textContent = `Collect all ${total} keys`;
     }
+  }
+  function initAssistant() {
+    const addMsg = (text, sender) => {
+      const div = document.createElement('div');
+      div.className = `assistant-msg ${sender}`;
+      div.textContent = text;
+      assistantMessages.appendChild(div);
+      assistantMessages.scrollTop = assistantMessages.scrollHeight;
+    };
+    const replyTo = (query) => {
+      const q = query.toLowerCase();
+      const remaining = world.keys.filter(k => !k.collected).length;
+      if (q.includes('control') || q.includes('move') || q.includes('keybind')) {
+        return 'Use WASD or Arrow keys to move, Shift to sprint, E to hide/interact with doors, M to mute, and ESC to pause.';
+      }
+      if (q.includes('hide') || q.includes('stealth') || q.includes('locker')) {
+        return player.hiding
+          ? 'You are currently hidden! Press E to leave when the creature passes.'
+          : 'Walk up to any locker or wardrobe and press E to hide. The creature cannot detect you while hidden.';
+      }
+      if (q.includes('key') || q.includes('door') || q.includes('exit') || q.includes('escape')) {
+        return remaining > 0
+          ? `You are on Level ${currentLevel} with ${remaining} key(s) left. Touch keys to collect them, then press E at the service door.`
+          : 'All keys collected! Head to the green unlocked service door and press E to escape.';
+      }
+      if (q.includes('creature') || q.includes('monster') || q.includes('enemy')) {
+        return creature.detected
+          ? 'Careful—the creature sees you! Break line of sight or hide in a locker/wardrobe with E.'
+          : 'The creature patrols the corridors. Avoid its red detection ring and avoid sprinting near it.';
+      }
+      if (q.includes('level 2') || q.includes('timer') || q.includes('blocker')) {
+        return 'Level 2 has 6 keys, moving mechanical blockers, faster creature AI, and a 120-second countdown timer.';
+      }
+      return `Level ${currentLevel} status: ${remaining} key(s) remaining. Ask about controls, hiding, keys, creature, or Level 2.`;
+    };
+
+    addMsg('Field Assistant online. Ask me about controls, hiding, keys, or the creature.', 'bot');
+    assistantToggle.addEventListener('click', () => { assistantPanel.hidden = !assistantPanel.hidden; });
+    assistantClose.addEventListener('click', () => { assistantPanel.hidden = true; });
+    document.querySelectorAll('[data-ask]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        addMsg(btn.textContent, 'user');
+        addMsg(replyTo(btn.dataset.ask), 'bot');
+      });
+    });
+    assistantForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const text = assistantInput.value.trim();
+      if (!text) return;
+      addMsg(text, 'user');
+      assistantInput.value = '';
+      addMsg(replyTo(text), 'bot');
+    });
   }
   function resetGame() {
     loadLevel(currentLevel);

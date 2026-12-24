@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,6 +8,7 @@
   <title>G0231: Basement Escape</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <main class="game-shell">
     <header class="game-header">
@@ -14,28 +16,65 @@
         <p class="eyebrow">CASE FILE / G0231</p>
         <h1>Basement Escape</h1>
       </div>
-      <div class="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">SIGNAL ACTIVE</span></div>
+      <div class="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">SIGNAL ACTIVE</span>
+      </div>
     </header>
 
     <section class="game-frame" aria-label="Basement Escape game">
       <canvas id="gameCanvas" aria-label="Playable basement escape game"></canvas>
       <div class="main-menu" id="mainMenu">
-        <div class="menu-atmosphere"></div><div class="menu-content">
-          <p class="menu-kicker">CASE FILE / G0231</p><h2>BASEMENT<br><em>ESCAPE</em></h2><p class="menu-subtitle">Something is still down there.</p>
+        <div class="menu-atmosphere"></div>
+        <div class="menu-content">
+          <p class="menu-kicker">CASE FILE / G0231</p>
+          <h2>BASEMENT<br><em>ESCAPE</em></h2>
+          <p class="menu-subtitle">Something is still down there.</p>
           <nav class="menu-actions" aria-label="Main menu">
-            <button data-screen="play" class="menu-button primary">Play Game <span>↳</span></button><button data-screen="tutorial" class="menu-button">Tutorial <span>→</span></button><button data-screen="levels" class="menu-button">Level Selection <span>→</span></button><button data-screen="rules" class="menu-button">Rules &amp; Regulations <span>→</span></button><button data-screen="settings" class="menu-button">Settings <span>→</span></button><button data-screen="credits" class="menu-button">Credits <span>→</span></button>
-          </nav><p class="menu-footer">NO LIGHT &nbsp;•&nbsp; NO EXIT &nbsp;•&nbsp; KEEP MOVING</p>
+            <button data-screen="play" class="menu-button primary">Play Game <span>↳</span></button><button
+              data-screen="tutorial" class="menu-button">Tutorial <span>→</span></button><button data-screen="levels"
+              class="menu-button">Level Selection <span>→</span></button><button data-screen="rules"
+              class="menu-button">Rules &amp; Regulations <span>→</span></button><button data-screen="settings"
+              class="menu-button">Settings <span>→</span></button><button data-screen="credits"
+              class="menu-button">Credits <span>→</span></button>
+          </nav>
+          <p class="menu-footer">NO LIGHT &nbsp;•&nbsp; NO EXIT &nbsp;•&nbsp; KEEP MOVING</p>
         </div>
       </div>
-      <div class="screen-panel" id="screenPanel" hidden><div class="panel-card"><button class="back-button" id="backButton">← Main menu</button><p class="eyebrow" id="panelEyebrow">TRANSMISSION</p><h2 id="panelTitle">Tutorial</h2><div id="panelContent"></div></div></div>
-      <div class="hud hud-top"><span id="levelHud">LEVEL 1</span><strong id="objectiveText">Collect all 4 keys</strong><span id="keysHud">KEYS 0 / 4</span><span id="timerHud">TIME --:--</span><span id="scoreHud">SCORE 0</span><span id="alertHud">CLEAR</span></div>
-      <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>E&nbsp; INTERACT / HIDE</span><div class="hud-actions"><button id="hudPauseBtn" type="button">Pause</button><button id="hudRestartBtn" type="button">Restart</button></div></div>
+      <div class="screen-panel" id="screenPanel" hidden>
+        <div class="panel-card"><button class="back-button" id="backButton">← Main menu</button>
+          <p class="eyebrow" id="panelEyebrow">TRANSMISSION</p>
+          <h2 id="panelTitle">Tutorial</h2>
+          <div id="panelContent"></div>
+        </div>
+      </div>
+      <div class="hud hud-top"><span id="levelHud">LEVEL 1</span><strong id="objectiveText">Collect all 4
+          keys</strong><span id="keysHud">KEYS 0 / 4</span><span id="timerHud">TIME --:--</span><span
+          id="scoreHud">SCORE 0</span><span id="alertHud">CLEAR</span></div>
+      <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>E&nbsp; INTERACT / HIDE</span>
+        <div class="hud-actions"><button id="hudPauseBtn" type="button">Pause</button><button id="hudRestartBtn"
+            type="button">Restart</button></div>
+      </div>
       <div class="overlay" id="overlay" hidden>
-        <div class="overlay-card"><p class="eyebrow">TRANSMISSION</p><h2 id="overlayTitle">PAUSED</h2><p id="overlayMessage">Press Escape to continue.</p><div class="overlay-actions"><button id="restartButton" type="button">Retry</button><button id="menuButton" type="button">Main Menu</button></div></div>
+        <div class="overlay-card">
+          <p class="eyebrow">TRANSMISSION</p>
+          <h2 id="overlayTitle">PAUSED</h2>
+          <p id="overlayMessage">Press Escape to continue.</p>
+          <div class="overlay-actions"><button id="restartButton" type="button">Retry</button><button id="menuButton"
+              type="button">Main Menu</button></div>
+        </div>
+      </div>
+      <div class="assistant-widget" id="assistantWidget">
+        <button class="assistant-toggle" id="assistantToggle" type="button">Assistant</button>
+        <div class="assistant-panel" id="assistantPanel" hidden>
+          <div class="assistant-header"><span>FIELD ASSISTANT</span><button id="assistantClose" type="button" aria-label="Close assistant">×</button></div>
+          <div class="assistant-messages" id="assistantMessages"></div>
+          <div class="assistant-quick"><button type="button" data-ask="controls">Controls</button><button type="button" data-ask="hide">Hiding</button><button type="button" data-ask="keys">Keys</button><button type="button" data-ask="creature">Creature</button></div>
+          <form class="assistant-form" id="assistantForm"><input id="assistantInput" type="text" placeholder="Ask for help..." autocomplete="off"><button type="submit">Send</button></form>
+        </div>
       </div>
     </section>
     <footer><span>© 2026 G0231 ARCHIVE</span><span>NO LIGHT. NO EXIT. KEEP MOVING.</span></footer>
   </main>
   <script src="game.js"></script>
 </body>
+
 </html>
