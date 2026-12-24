@@ -9,6 +9,7 @@
   const restartButton = document.getElementById('restartButton');
   const statusText = document.getElementById('statusText');
   const objectiveText = document.getElementById('objectiveText');
+  const keysHud = document.getElementById('keysHud');
   const mainMenu = document.getElementById('mainMenu');
   const screenPanel = document.getElementById('screenPanel');
   const panelEyebrow = document.getElementById('panelEyebrow');
@@ -23,6 +24,8 @@
     objects: [],
     hidingSpots: [],
     decorations: [],
+    keys: [],
+    keyAnimations: [],
     exit: { x: 1490, y: 394, width: 46, height: 112, locked: true }
   };
   const player = {
@@ -131,6 +134,8 @@
       { type: 'pipe', x: 960, y: 62, width: 260, height: 10 }
     ];
 
+    resetKeys();
+
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
     window.addEventListener('keydown', onKeyDown);
@@ -148,7 +153,30 @@
   function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
-  function resetGame() { player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false; elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; objectiveText.textContent = 'Reach the locked service door'; }
+  function resetKeys() {
+    world.keys = [
+      { id: 'key-1', x: 185, y: 175, collected: false },
+      { id: 'key-2', x: 470, y: 710, collected: false },
+      { id: 'key-3', x: 775, y: 175, collected: false },
+      { id: 'key-4', x: 1085, y: 715, collected: false }
+    ];
+    world.keyAnimations = [];
+    world.exit.locked = true;
+    updateKeysHud();
+  }
+  function updateKeysHud() {
+    const collected = world.keys.filter(k => k.collected).length;
+    const total = world.keys.length;
+    keysHud.textContent = `KEYS ${collected} / ${total}`;
+    if (collected === total && total > 0) {
+      world.exit.locked = false;
+      objectiveText.textContent = 'Reach the unlocked service door';
+      statusText.textContent = 'EXIT UNLOCKED';
+    } else {
+      objectiveText.textContent = `Collect all ${total} keys`;
+    }
+  }
+  function resetGame() { player.x = 180; player.y = 690; player.direction = 'down'; player.animationState = 'idle'; player.animationFrame = 0; player.hiding = false; elapsed = 0; paused = false; completed = false; overlay.hidden = true; statusText.textContent = 'SIGNAL ACTIVE'; resetKeys(); }
   function overlapsRect(left, right, top, bottom, rect) { return right > rect.x && left < rect.x + rect.width && bottom > rect.y && top < rect.y + rect.height; }
   function collides(x, y) { const box = player.collision; const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)); }
   function update(delta) {
@@ -173,6 +201,23 @@
     player.animationState = moving ? (running ? 'running' : 'walking') : 'idle';
     player.animationTimer += delta * (running ? 13 : moving ? 9 : 3);
     if (player.animationTimer >= 1) { player.animationFrame = (player.animationFrame + 1) % 4; player.animationTimer = 0; }
+
+    // Key collection check (prevent collecting the same key twice)
+    world.keys.forEach(key => {
+      if (key.collected) return;
+      if (Math.hypot(player.x - key.x, player.y - key.y) < player.radius + 16) {
+        key.collected = true;
+        world.keyAnimations.push({ x: key.x, y: key.y, timer: 0, duration: 0.6 });
+        statusText.textContent = 'KEY COLLECTED';
+        updateKeysHud();
+      }
+    });
+
+    // Update key collection animations
+    world.keyAnimations = world.keyAnimations.filter(anim => {
+      anim.timer += delta;
+      return anim.timer < anim.duration;
+    });
     const nearExit = player.x + player.radius > world.exit.x && player.x - player.radius < world.exit.x + world.exit.width && player.y > world.exit.y && player.y < world.exit.y + world.exit.height;
     if (nearExit) {
       if (world.exit.locked) {
@@ -184,7 +229,7 @@
     }
   }
   function finishGame() { completed = true; overlay.hidden = false; overlayTitle.textContent = 'CASE CLOSED'; overlayMessage.textContent = 'You found the service door. The signal ends here.'; statusText.textContent = 'EXIT LOCATED'; objectiveText.textContent = 'Basement escaped'; }
-  function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawExit(); drawPlayer(); drawVignette(); }
+  function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawKeys(); drawExit(); drawPlayer(); drawKeyAnimations(); drawVignette(); }
   function drawBasement() {
     ctx.fillStyle = '#15191a';
     ctx.fillRect(0, 0, world.width, world.height);
@@ -286,6 +331,49 @@
         ctx.fillStyle = '#b84b45';
         ctx.beginPath(); ctx.arc(o.x + o.width - 18, o.y + 18, 5, 0, Math.PI * 2); ctx.fill();
       }
+    });
+  }
+  function drawKeys() {
+    world.keys.forEach((key, index) => {
+      if (key.collected) return;
+      const bob = Math.sin(elapsed * 3.5 + index) * 3;
+      ctx.save();
+      ctx.translate(key.x, key.y + bob);
+      // Subtle glow
+      ctx.fillStyle = 'rgba(218, 178, 86, 0.18)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      // Key head
+      ctx.strokeStyle = '#e2be68';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(-6, 0, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      // Key shaft & teeth
+      ctx.fillStyle = '#e2be68';
+      ctx.fillRect(0, -1.5, 14, 3);
+      ctx.fillRect(8, 1.5, 2.5, 4);
+      ctx.fillRect(12, 1.5, 2.5, 5);
+      ctx.restore();
+    });
+  }
+  function drawKeyAnimations() {
+    world.keyAnimations.forEach(anim => {
+      const progress = anim.timer / anim.duration;
+      const alpha = 1 - progress;
+      const radius = 14 + progress * 34;
+      ctx.save();
+      ctx.strokeStyle = `rgba(226, 190, 104, ${alpha})`;
+      ctx.lineWidth = 3 * alpha;
+      ctx.beginPath();
+      ctx.arc(anim.x, anim.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(244, 224, 158, ${alpha})`;
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('+1 KEY', anim.x, anim.y - 12 - progress * 24);
+      ctx.restore();
     });
   }
   function drawExit() {
