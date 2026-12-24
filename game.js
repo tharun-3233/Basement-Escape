@@ -8,6 +8,7 @@
   const overlayMessage = document.getElementById('overlayMessage');
   const restartButton = document.getElementById('restartButton');
   const resumeButton = document.getElementById('resumeButton');
+  const nextLevelButton = document.getElementById('nextLevelButton');
   const menuButton = document.getElementById('menuButton');
   const statusText = document.getElementById('statusText');
   const objectiveText = document.getElementById('objectiveText');
@@ -103,6 +104,7 @@
     window.addEventListener('blur', clearInput);
     restartButton.addEventListener('click', resetGame);
     resumeButton.addEventListener('click', () => { if (paused && !completed) togglePause(); });
+    nextLevelButton.addEventListener('click', () => { currentLevel = Math.min(3, currentLevel + 1); resetGame(); });
     menuButton.addEventListener('click', returnToMenu);
     hudSoundBtn.addEventListener('click', () => { ensureAudio(); toggleMute(); });
     hudPauseBtn.addEventListener('click', () => { if (!completed && screenState.startsWith('LEVEL_')) togglePause(); });
@@ -491,6 +493,7 @@
     screenPanel.hidden = !(state === 'TUTORIAL' || state === 'LEVEL_SELECT' || state === 'RULES' || state === 'SETTINGS' || state === 'CREDITS');
     overlay.hidden = !(state === 'PAUSED' || state === 'GAME_OVER' || state === 'VICTORY');
     resumeButton.hidden = state !== 'PAUSED';
+    nextLevelButton.hidden = !(state === 'VICTORY' && currentLevel < 3);
     paused = !isPlaying;
   }
   function openScreen(screen) {
@@ -514,8 +517,27 @@
     setScreenState(stateMap[screen] || 'MAIN_MENU');
 
     if (screen === 'tutorial') {
-      document.getElementById('tutorialStartBtn').addEventListener('click', () => { resetGame(); setScreenState(`LEVEL_${currentLevel}`); });
-      document.getElementById('tutorialMenuBtn').addEventListener('click', returnToMenu);
+      const steps = [
+        { title: 'STEP 1: MOVEMENT', body: 'Use <strong>W, A, S, D</strong> or the <strong>Arrow keys</strong> to move through the basement. Hold <strong>Shift</strong> to sprint.' },
+        { title: 'STEP 2: FINDING KEYS', body: 'Search the basement for <strong>glowing golden keys</strong>. Touch a key to collect it and update your HUD.' },
+        { title: 'STEP 3: CREATURE AWARENESS', body: 'A creature patrols the corridors. Stay out of its <strong>red detection ring</strong>—if it spots you, it will chase you!' },
+        { title: 'STEP 4: HIDING', body: 'Stand near any <strong>locker or wardrobe</strong> and press <strong>E</strong> to hide. The creature cannot detect you while hidden.' },
+        { title: 'STEP 5: EXIT DOOR', body: 'The service door is <strong>locked</strong> until you collect all required keys for the level.' },
+        { title: 'STEP 6: COMPLETION', body: 'Once all keys are collected, head to the green unlocked exit door and press <strong>E</strong> (or walk through) to escape!' }
+      ];
+      let stepIdx = 0;
+      const renderTutorialStep = () => {
+        const s = steps[stepIdx];
+        panelContent.innerHTML = `<p class="panel-copy"><strong>${s.title}</strong> (${stepIdx + 1}/${steps.length})</p><p class="panel-copy">${s.body}</p><div class="overlay-actions" style="margin-top:16px;"><button type="button" id="tutPrevBtn">Previous</button><button type="button" id="tutNextBtn">Next</button><button type="button" id="tutSkipBtn">Skip Tutorial</button><button type="button" id="tutorialMenuBtn">Main Menu</button><button type="button" id="tutorialStartBtn">Start Game</button></div>`;
+        document.getElementById('tutPrevBtn').disabled = stepIdx === 0;
+        document.getElementById('tutNextBtn').disabled = stepIdx === steps.length - 1;
+        document.getElementById('tutPrevBtn').addEventListener('click', () => { if (stepIdx > 0) { stepIdx--; renderTutorialStep(); } });
+        document.getElementById('tutNextBtn').addEventListener('click', () => { if (stepIdx < steps.length - 1) { stepIdx++; renderTutorialStep(); } });
+        document.getElementById('tutSkipBtn').addEventListener('click', () => { resetGame(); setScreenState(`LEVEL_${currentLevel}`); });
+        document.getElementById('tutorialStartBtn').addEventListener('click', () => { resetGame(); setScreenState(`LEVEL_${currentLevel}`); });
+        document.getElementById('tutorialMenuBtn').addEventListener('click', returnToMenu);
+      };
+      renderTutorialStep();
     } else if (screen === 'levels') {
       panelContent.querySelectorAll('[data-level]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -664,18 +686,13 @@
     } else if (currentLevel === 2) {
       world.keys = [
         { id: 'l2-key-1', x: 155, y: 205, collected: false },
-        { id: 'l2-key-2', x: 365, y: 155, collected: false },
-        { id: 'l2-key-3', x: 625, y: 765, collected: false },
-        { id: 'l2-key-4', x: 890, y: 155, collected: false },
-        { id: 'l2-key-5', x: 1150, y: 765, collected: false },
-        { id: 'l2-key-6', x: 1445, y: 430, collected: false }
+        { id: 'l2-key-2', x: 625, y: 765, collected: false },
+        { id: 'l2-key-3', x: 1150, y: 765, collected: false }
       ];
     } else {
       world.keys = [
         { id: 'key-1', x: 185, y: 175, collected: false },
-        { id: 'key-2', x: 470, y: 710, collected: false },
-        { id: 'key-3', x: 775, y: 175, collected: false },
-        { id: 'key-4', x: 1085, y: 715, collected: false }
+        { id: 'key-2', x: 1085, y: 715, collected: false }
       ];
     }
     world.keyAnimations = [];
@@ -1017,7 +1034,8 @@
   }
   function finishGame() {
     completed = true;
-    const escapeBonus = 500 + (timeLimit > 0 ? Math.round(remainingTime * 10) : 0);
+    const baseBonus = currentLevel === 1 ? 250 : currentLevel === 2 ? 500 : 750;
+    const escapeBonus = baseBonus + (timeLimit > 0 ? Math.round(remainingTime * 10) : 0);
     score += escapeBonus;
     updateScoreAndTimerHud();
     overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE`;
