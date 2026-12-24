@@ -117,7 +117,97 @@
       { x: 1545, y: 0, width: 55, height: 900 }
     ];
 
-    if (levelNum === 2) {
+    if (levelNum === 3) {
+      world.walls = [
+        ...outerWalls,
+        // Sub-Basement chamber walls & tight corridors
+        { x: 240, y: 55, width: 32, height: 290 },
+        { x: 240, y: 445, width: 32, height: 290 },
+        { x: 55, y: 270, width: 110, height: 30 },
+        { x: 125, y: 610, width: 115, height: 30 },
+
+        { x: 470, y: 140, width: 32, height: 250 },
+        { x: 470, y: 490, width: 32, height: 355 },
+        { x: 272, y: 185, width: 115, height: 30 },
+        { x: 355, y: 490, width: 115, height: 30 },
+
+        { x: 740, y: 55, width: 32, height: 270 },
+        { x: 740, y: 425, width: 32, height: 280 },
+        { x: 502, y: 310, width: 150, height: 30 },
+        { x: 585, y: 635, width: 155, height: 30 },
+
+        { x: 1020, y: 150, width: 32, height: 310 },
+        { x: 1020, y: 560, width: 32, height: 285 },
+        { x: 772, y: 195, width: 160, height: 30 },
+        { x: 865, y: 470, width: 155, height: 30 },
+
+        { x: 1280, y: 55, width: 32, height: 310 },
+        { x: 1280, y: 465, width: 32, height: 260 },
+        { x: 1052, y: 300, width: 140, height: 30 },
+        { x: 1312, y: 220, width: 150, height: 30 },
+        { x: 1380, y: 610, width: 165, height: 30 }
+      ];
+
+      world.objects = [
+        { type: 'boiler', x: 75, y: 75, width: 95, height: 70 },
+        { type: 'crate', x: 75, y: 760, width: 50, height: 50 },
+        { type: 'shelf', x: 305, y: 75, width: 140, height: 38 },
+        { type: 'crate', x: 310, y: 690, width: 52, height: 52 },
+        { type: 'workbench', x: 540, y: 75, width: 165, height: 44 },
+        { type: 'table', x: 560, y: 420, width: 120, height: 58 },
+        { type: 'crate', x: 810, y: 75, width: 50, height: 50 },
+        { type: 'shelf', x: 795, y: 775, width: 185, height: 40 },
+        { type: 'table', x: 1095, y: 125, width: 120, height: 56 },
+        { type: 'crate', x: 1125, y: 660, width: 54, height: 54 },
+        { type: 'shelf', x: 1340, y: 75, width: 180, height: 40 },
+        { type: 'crate', x: 1440, y: 340, width: 54, height: 54 }
+      ];
+
+      world.hidingSpots = [
+        { type: 'locker', x: 185, y: 480, width: 46, height: 64 },
+        { type: 'wardrobe', x: 410, y: 245, width: 50, height: 68 },
+        { type: 'locker', x: 410, y: 750, width: 46, height: 64 },
+        { type: 'wardrobe', x: 680, y: 515, width: 50, height: 68 },
+        { type: 'locker', x: 960, y: 250, width: 48, height: 64 },
+        { type: 'wardrobe', x: 1215, y: 400, width: 50, height: 68 },
+        { type: 'locker', x: 1480, y: 480, width: 48, height: 64 },
+        { type: 'wardrobe', x: 820, y: 530, width: 50, height: 68 }
+      ];
+
+      world.decorations = [
+        { type: 'grate', x: 165, y: 660, width: 44, height: 44 },
+        { type: 'puddle', x: 350, y: 345, width: 78, height: 46 },
+        { type: 'grate', x: 610, y: 205, width: 44, height: 44 },
+        { type: 'puddle', x: 870, y: 345, width: 84, height: 48 },
+        { type: 'grate', x: 1140, y: 460, width: 44, height: 44 },
+        { type: 'mat', x: 1425, y: 705, width: 58, height: 64 },
+        { type: 'pipe', x: 60, y: 62, width: 170, height: 10 },
+        { type: 'pipe', x: 780, y: 62, width: 220, height: 10 }
+      ];
+
+      world.exit = { x: 1490, y: 680, width: 46, height: 112, locked: true, open: false };
+      world.blockers = [
+        { x: 350, y: 290, width: 44, height: 44, startX: 350, startY: 260, endX: 350, endY: 380, speed: 95, progress: 0, dir: 1 },
+        { x: 580, y: 530, width: 48, height: 44, startX: 540, startY: 530, endX: 670, endY: 530, speed: 105, progress: 0.5, dir: 1 },
+        { x: 820, y: 320, width: 44, height: 44, startX: 820, startY: 270, endX: 820, endY: 395, speed: 100, progress: 0.2, dir: 1 },
+        { x: 1330, y: 280, width: 44, height: 48, startX: 1330, startY: 265, endX: 1330, endY: 420, speed: 110, progress: 0, dir: 1 }
+      ];
+      player.x = 140; player.y = 700;
+      creature.x = 640; creature.y = 350;
+      creature.speed = 175; creature.chaseSpeed = 225; creature.detectionRange = 245;
+      creature.waypoints = [
+        { x: 640, y: 350 },
+        { x: 350, y: 350 },
+        { x: 350, y: 600 },
+        { x: 640, y: 600 },
+        { x: 920, y: 360 },
+        { x: 1160, y: 360 },
+        { x: 1160, y: 600 },
+        { x: 920, y: 600 },
+        { x: 1350, y: 450 },
+        { x: 1160, y: 240 }
+      ];
+    } else if (levelNum === 2) {
       world.walls = [
         ...outerWalls,
         // Dense Level 2 maze corridors
@@ -288,7 +378,97 @@
       ];
     }
 
-    if (levelNum === 2) {
+    if (levelNum === 3) {
+      world.walls = [
+        ...outerWalls,
+        // Sub-Basement chamber walls & tight corridors
+        { x: 240, y: 55, width: 32, height: 290 },
+        { x: 240, y: 445, width: 32, height: 290 },
+        { x: 55, y: 270, width: 110, height: 30 },
+        { x: 125, y: 610, width: 115, height: 30 },
+
+        { x: 470, y: 140, width: 32, height: 250 },
+        { x: 470, y: 490, width: 32, height: 355 },
+        { x: 272, y: 185, width: 115, height: 30 },
+        { x: 355, y: 490, width: 115, height: 30 },
+
+        { x: 740, y: 55, width: 32, height: 270 },
+        { x: 740, y: 425, width: 32, height: 280 },
+        { x: 502, y: 310, width: 150, height: 30 },
+        { x: 585, y: 635, width: 155, height: 30 },
+
+        { x: 1020, y: 150, width: 32, height: 310 },
+        { x: 1020, y: 560, width: 32, height: 285 },
+        { x: 772, y: 195, width: 160, height: 30 },
+        { x: 865, y: 470, width: 155, height: 30 },
+
+        { x: 1280, y: 55, width: 32, height: 310 },
+        { x: 1280, y: 465, width: 32, height: 260 },
+        { x: 1052, y: 300, width: 140, height: 30 },
+        { x: 1312, y: 220, width: 150, height: 30 },
+        { x: 1380, y: 610, width: 165, height: 30 }
+      ];
+
+      world.objects = [
+        { type: 'boiler', x: 75, y: 75, width: 95, height: 70 },
+        { type: 'crate', x: 75, y: 760, width: 50, height: 50 },
+        { type: 'shelf', x: 305, y: 75, width: 140, height: 38 },
+        { type: 'crate', x: 310, y: 690, width: 52, height: 52 },
+        { type: 'workbench', x: 540, y: 75, width: 165, height: 44 },
+        { type: 'table', x: 560, y: 420, width: 120, height: 58 },
+        { type: 'crate', x: 810, y: 75, width: 50, height: 50 },
+        { type: 'shelf', x: 795, y: 775, width: 185, height: 40 },
+        { type: 'table', x: 1095, y: 125, width: 120, height: 56 },
+        { type: 'crate', x: 1125, y: 660, width: 54, height: 54 },
+        { type: 'shelf', x: 1340, y: 75, width: 180, height: 40 },
+        { type: 'crate', x: 1440, y: 340, width: 54, height: 54 }
+      ];
+
+      world.hidingSpots = [
+        { type: 'locker', x: 185, y: 480, width: 46, height: 64 },
+        { type: 'wardrobe', x: 410, y: 245, width: 50, height: 68 },
+        { type: 'locker', x: 410, y: 750, width: 46, height: 64 },
+        { type: 'wardrobe', x: 680, y: 515, width: 50, height: 68 },
+        { type: 'locker', x: 960, y: 250, width: 48, height: 64 },
+        { type: 'wardrobe', x: 1215, y: 400, width: 50, height: 68 },
+        { type: 'locker', x: 1480, y: 480, width: 48, height: 64 },
+        { type: 'wardrobe', x: 820, y: 530, width: 50, height: 68 }
+      ];
+
+      world.decorations = [
+        { type: 'grate', x: 165, y: 660, width: 44, height: 44 },
+        { type: 'puddle', x: 350, y: 345, width: 78, height: 46 },
+        { type: 'grate', x: 610, y: 205, width: 44, height: 44 },
+        { type: 'puddle', x: 870, y: 345, width: 84, height: 48 },
+        { type: 'grate', x: 1140, y: 460, width: 44, height: 44 },
+        { type: 'mat', x: 1425, y: 705, width: 58, height: 64 },
+        { type: 'pipe', x: 60, y: 62, width: 170, height: 10 },
+        { type: 'pipe', x: 780, y: 62, width: 220, height: 10 }
+      ];
+
+      world.exit = { x: 1490, y: 680, width: 46, height: 112, locked: true, open: false };
+      world.blockers = [
+        { x: 350, y: 290, width: 44, height: 44, startX: 350, startY: 260, endX: 350, endY: 380, speed: 95, progress: 0, dir: 1 },
+        { x: 580, y: 530, width: 48, height: 44, startX: 540, startY: 530, endX: 670, endY: 530, speed: 105, progress: 0.5, dir: 1 },
+        { x: 820, y: 320, width: 44, height: 44, startX: 820, startY: 270, endX: 820, endY: 395, speed: 100, progress: 0.2, dir: 1 },
+        { x: 1330, y: 280, width: 44, height: 48, startX: 1330, startY: 265, endX: 1330, endY: 420, speed: 110, progress: 0, dir: 1 }
+      ];
+      player.x = 140; player.y = 700;
+      creature.x = 640; creature.y = 350;
+      creature.speed = 175; creature.chaseSpeed = 225; creature.detectionRange = 245;
+      creature.waypoints = [
+        { x: 640, y: 350 },
+        { x: 350, y: 350 },
+        { x: 350, y: 600 },
+        { x: 640, y: 600 },
+        { x: 920, y: 360 },
+        { x: 1160, y: 360 },
+        { x: 1160, y: 600 },
+        { x: 920, y: 600 },
+        { x: 1350, y: 450 },
+        { x: 1160, y: 240 }
+      ];
+    } else if (levelNum === 2) {
       timeLimit = 120;
       remainingTime = 120;
     } else {
