@@ -28,10 +28,10 @@
         </div>
       </div>
       <div class="screen-panel" id="screenPanel" hidden><div class="panel-card"><button class="back-button" id="backButton">← Main menu</button><p class="eyebrow" id="panelEyebrow">TRANSMISSION</p><h2 id="panelTitle">Tutorial</h2><div id="panelContent"></div></div></div>
-      <div class="hud hud-top"><span>OBJECTIVE</span><strong id="objectiveText">Collect all 4 keys</strong><span id="keysHud">KEYS 0 / 4</span></div>
-      <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>ESC&nbsp; PAUSE</span></div>
+      <div class="hud hud-top"><span id="levelHud">LEVEL 1</span><strong id="objectiveText">Collect all 4 keys</strong><span id="keysHud">KEYS 0 / 4</span><span id="timerHud">TIME --:--</span><span id="scoreHud">SCORE 0</span><span id="alertHud">CLEAR</span></div>
+      <div class="hud hud-bottom"><span>WASD / ARROWS&nbsp; MOVE</span><span>E&nbsp; INTERACT / HIDE</span><div class="hud-actions"><button id="hudPauseBtn" type="button">Pause</button><button id="hudRestartBtn" type="button">Restart</button></div></div>
       <div class="overlay" id="overlay" hidden>
-        <div class="overlay-card"><p class="eyebrow">TRANSMISSION</p><h2 id="overlayTitle">PAUSED</h2><p id="overlayMessage">Press Escape to continue.</p><button id="restartButton" type="button">Restart Case</button></div>
+        <div class="overlay-card"><p class="eyebrow">TRANSMISSION</p><h2 id="overlayTitle">PAUSED</h2><p id="overlayMessage">Press Escape to continue.</p><div class="overlay-actions"><button id="restartButton" type="button">Retry</button><button id="menuButton" type="button">Main Menu</button></div></div>
       </div>
     </section>
     <footer><span>© 2026 G0231 ARCHIVE</span><span>NO LIGHT. NO EXIT. KEEP MOVING.</span></footer>

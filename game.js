@@ -7,9 +7,16 @@
   const overlayTitle = document.getElementById('overlayTitle');
   const overlayMessage = document.getElementById('overlayMessage');
   const restartButton = document.getElementById('restartButton');
+  const menuButton = document.getElementById('menuButton');
   const statusText = document.getElementById('statusText');
   const objectiveText = document.getElementById('objectiveText');
   const keysHud = document.getElementById('keysHud');
+  const timerHud = document.getElementById('timerHud');
+  const scoreHud = document.getElementById('scoreHud');
+  const levelHud = document.getElementById('levelHud');
+  const alertHud = document.getElementById('alertHud');
+  const hudPauseBtn = document.getElementById('hudPauseBtn');
+  const hudRestartBtn = document.getElementById('hudRestartBtn');
   const mainMenu = document.getElementById('mainMenu');
   const screenPanel = document.getElementById('screenPanel');
   const panelEyebrow = document.getElementById('panelEyebrow');
@@ -26,6 +33,7 @@
     decorations: [],
     keys: [],
     keyAnimations: [],
+    blockers: [],
     exit: { x: 1490, y: 394, width: 46, height: 112, locked: true, open: false }
   };
   const player = {
@@ -44,8 +52,8 @@
     hiding: false,
     collision: { width: 18, height: 12, offsetY: 13 }
   };
-  let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0, currentLevel = 1;
-  let audioCtx = null;
+  let lastTime = 0, paused = false, completed = false, elapsed = 0, doorMessage = '', doorMessageTimer = 0, currentLevel = 1, score = 0, timeLimit = 0, remainingTime = 0;
+  let audioCtx = null, masterGain = null, ambienceStarted = false, masterVolume = 0.7, muted = false;
   const creature = {
     x: 780,
     y: 410,
@@ -86,6 +94,9 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearInput);
     restartButton.addEventListener('click', resetGame);
+    hudPauseBtn.addEventListener('click', () => { if (!completed) togglePause(); });
+    hudRestartBtn.addEventListener('click', resetGame);
+    menuButton.addEventListener('click', () => { resetGame(); mainMenu.hidden = false; });
     document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => openScreen(button.dataset.screen)));
     backButton.addEventListener('click', returnToMenu);
     requestAnimationFrame(gameLoop);
@@ -170,8 +181,14 @@
       ];
 
       world.exit = { x: 1490, y: 86, width: 46, height: 112, locked: true, open: false };
+      world.blockers = [
+        { x: 360, y: 300, width: 44, height: 44, startX: 360, startY: 280, endX: 360, endY: 380, speed: 75, progress: 0, dir: 1 },
+        { x: 790, y: 580, width: 48, height: 44, startX: 790, startY: 580, endX: 930, endY: 580, speed: 95, progress: 0.5, dir: 1 },
+        { x: 1320, y: 270, width: 44, height: 48, startX: 1320, startY: 270, endX: 1320, endY: 400, speed: 85, progress: 0, dir: 1 }
+      ];
       player.x = 140; player.y = 700;
       creature.x = 640; creature.y = 350;
+      creature.speed = 155; creature.chaseSpeed = 205; creature.detectionRange = 220;
       creature.waypoints = [
         { x: 640, y: 350 },
         { x: 360, y: 350 },
@@ -180,7 +197,9 @@
         { x: 920, y: 360 },
         { x: 1150, y: 360 },
         { x: 1150, y: 600 },
-        { x: 920, y: 600 }
+        { x: 920, y: 600 },
+        { x: 1340, y: 450 },
+        { x: 1150, y: 260 }
       ];
     } else {
       world.walls = [
@@ -247,8 +266,10 @@
       ];
 
       world.exit = { x: 1490, y: 394, width: 46, height: 112, locked: true, open: false };
+      world.blockers = [];
       player.x = 180; player.y = 690;
       creature.x = 780; creature.y = 410;
+      creature.speed = 115; creature.chaseSpeed = 155; creature.detectionRange = 175;
       creature.waypoints = [
         { x: 780, y: 410 },
         { x: 470, y: 410 },
@@ -260,20 +281,98 @@
       ];
     }
 
+    if (levelNum === 2) {
+      timeLimit = 120;
+      remainingTime = 120;
+    } else {
+      timeLimit = 0;
+      remainingTime = 0;
+    }
+    score = 0;
     resetKeys();
+    updateScoreAndTimerHud();
   }
-  function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><div class="level-card">01<br><small>THE BASEMENT</small></div><div class="level-card locked">02<br><small>LOCKED</small></div><div class="level-card locked">03<br><small>LOCKED</small></div></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data=screens[screen]; panelEyebrow.textContent=data[0]; panelTitle.textContent=data[1]; panelContent.innerHTML=data[2]; mainMenu.hidden=true; screenPanel.hidden=false; }
+  function openScreen(screen) { if (screen === 'play') { mainMenu.hidden = true; screenPanel.hidden = true; paused = false; return; } const screens = { tutorial: ['FIELD GUIDE', 'Tutorial', '<p class="panel-copy">The basement is a maze. Find the red service door before the dark finds you.</p><ol class="panel-list"><li>Move with <strong>WASD</strong> or the arrow keys.</li><li>Walls block your path. Use the corridors.</li><li>Press <strong>ESC</strong> to pause at any time.</li><li>Reach the marked service door to escape.</li></ol>'], levels: ['ARCHIVE / 01', 'Level Selection', '<div class="level-grid"><button type="button" class="level-card" data-level="1">01<br><small>THE BASEMENT</small></button><button type="button" class="level-card" data-level="2">02<br><small>DEEP STORAGE</small></button><div class="level-card locked">03<br><small>LOCKED</small></div></div>'], rules: ['NOTICE / READ CAREFULLY', 'Rules & Regulations', '<ul class="panel-list"><li>Remain calm when the lights fail.</li><li>Do not leave the marked boundaries.</li><li>Every sound is a warning.</li><li>There is only one way out.</li></ul>'], settings: ['SYSTEM CONFIGURATION', 'Settings', '<label class="control-row">Screen shake <input type="checkbox" checked></label><label class="control-row">Ambient flicker <input type="checkbox" checked></label><label class="control-row">Master volume <input type="range" min="0" max="100" value="70"></label>'], credits: ['ARCHIVE PERSONNEL', 'Credits', '<p class="panel-copy">G0231: BASEMENT ESCAPE</p><p class="panel-copy">A browser-based horror experience.<br>Design, code &amp; direction — G0231 ARCHIVE</p>'] }; const data = screens[screen]; panelEyebrow.textContent = data[0]; panelTitle.textContent = data[1]; panelContent.innerHTML = data[2]; mainMenu.hidden = true; screenPanel.hidden = false; }
   function returnToMenu() { screenPanel.hidden = true; mainMenu.hidden = false; }
   function resizeCanvas() { const ratio = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect(); canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio); ctx.setTransform(canvas.width / world.width, 0, 0, canvas.height / world.height, 0, 0); }
   function ensureAudio() {
     if (!audioCtx) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) audioCtx = new AudioContext();
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = muted ? 0 : masterVolume;
+        masterGain.connect(audioCtx.destination);
+      }
     }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx && !ambienceStarted) startAmbience();
+  }
+  function setMasterVolume(val) {
+    masterVolume = Math.max(0, Math.min(1, val));
+    if (masterGain && audioCtx) masterGain.gain.setValueAtTime(muted ? 0 : masterVolume, audioCtx.currentTime);
+  }
+  function toggleMute() {
+    muted = !muted;
+    if (masterGain && audioCtx) masterGain.gain.setValueAtTime(muted ? 0 : masterVolume, audioCtx.currentTime);
+    statusText.textContent = muted ? 'AUDIO MUTED' : 'SIGNAL ACTIVE';
+  }
+  function startAmbience() {
+    if (!audioCtx || !masterGain || ambienceStarted) return;
+    ambienceStarted = true;
+    // Low basement drone
+    const drone = audioCtx.createOscillator();
+    const droneGain = audioCtx.createGain();
+    drone.type = 'sine';
+    drone.frequency.value = 52;
+    droneGain.gain.value = 0.08;
+    drone.connect(droneGain);
+    droneGain.connect(masterGain);
+    drone.start();
+
+    // Eerie minor-key background music pulse
+    const pad = audioCtx.createOscillator();
+    const padGain = audioCtx.createGain();
+    pad.type = 'triangle';
+    pad.frequency.value = 110;
+    padGain.gain.value = 0.025;
+    pad.connect(padGain);
+    padGain.connect(masterGain);
+    pad.start();
+  }
+  function playSound(type) {
+    if (!audioCtx || !masterGain || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    if (type === 'key') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587, now);
+      osc.frequency.setValueAtTime(880, now + 0.08);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain); gain.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.3);
+    } else if (type === 'locked') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain); gain.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'unlock') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(330, now);
+      osc.frequency.setValueAtTime(440, now + 0.1);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.connect(gain); gain.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.33);
+    }
   }
   function playCreatureSound(type) {
-    if (!audioCtx || audioCtx.state !== 'running') return;
+    if (!audioCtx || !masterGain || audioCtx.state !== 'running') return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -281,25 +380,25 @@
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(92, now);
       osc.frequency.exponentialRampToValueAtTime(48, now + 0.45);
-      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.setValueAtTime(0.1, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(masterGain);
       osc.start(now);
       osc.stop(now + 0.46);
     } else if (type === 'step') {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(68, now);
       osc.frequency.exponentialRampToValueAtTime(36, now + 0.12);
-      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.setValueAtTime(0.06, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(masterGain);
       osc.start(now);
       osc.stop(now + 0.13);
     }
   }
-  function onKeyDown(event) { ensureAudio(); const controlKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','E','Shift','Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'e' && !paused && !completed) { if (!toggleHiding()) interactWithDoor(); } if (event.key === 'Escape' && !completed) togglePause(); }
+  function onKeyDown(event) { ensureAudio(); const controlKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'e', 'E', 'm', 'M', 'Shift', 'Escape']; if (!controlKeys.includes(event.key)) return; event.preventDefault(); if (event.repeat) return; const key = event.key.toLowerCase(); keys.add(key); if (key === 'm') toggleMute(); if (key === 'e' && !paused && !completed) { if (!toggleHiding()) interactWithDoor(); } if (event.key === 'Escape' && !completed) togglePause(); }
   function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
   function clearInput() { keys.clear(); }
   function togglePause() { paused = !paused; overlay.hidden = !paused; overlayTitle.textContent = 'PAUSED'; overlayMessage.textContent = 'Press Escape to continue.'; statusText.textContent = paused ? 'SIGNAL SUSPENDED' : 'SIGNAL ACTIVE'; }
@@ -327,6 +426,30 @@
     doorMessage = '';
     doorMessageTimer = 0;
     updateKeysHud();
+  }
+  function formatTime(seconds) {
+    const s = Math.max(0, Math.ceil(seconds));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  function updateScoreAndTimerHud() {
+    levelHud.textContent = `LEVEL ${currentLevel}`;
+    scoreHud.textContent = `SCORE ${score}`;
+    timerHud.textContent = timeLimit > 0 ? `TIME ${formatTime(remainingTime)}` : 'TIME --:--';
+    alertHud.textContent = creature.detected ? 'WARNING: DETECTED' : (player.hiding ? 'HIDDEN' : 'CLEAR');
+    alertHud.style.color = creature.detected ? '#ff5c54' : (player.hiding ? '#9be0ca' : '');
+  }
+  function gameOver(title, message) {
+    completed = true;
+    overlay.hidden = false;
+    overlayTitle.textContent = title;
+    overlayMessage.textContent = `${message} Final Score: ${score}`;
+    statusText.textContent = 'SIGNAL LOST';
+    objectiveText.textContent = 'Game over';
+  }
+  function timeExpired() {
+    gameOver('TIME EXPIRED', `You ran out of time in Level ${currentLevel}.`);
   }
   function updateKeysHud() {
     const collected = world.keys.filter(k => k.collected).length;
@@ -377,13 +500,15 @@
       doorMessage = `LOCKED — ${remaining} key${remaining === 1 ? '' : 's'} missing`;
       doorMessageTimer = 2.0;
       statusText.textContent = 'DOOR LOCKED';
+      playSound('locked');
     } else {
       world.exit.open = true;
+      playSound('unlock');
       finishGame();
     }
   }
   function overlapsRect(left, right, top, bottom, rect) { return right > rect.x && left < rect.x + rect.width && bottom > rect.y && top < rect.y + rect.height; }
-  function collidesForEntity(x, y, box) { const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)); }
+  function collidesForEntity(x, y, box) { const left = x - box.width / 2, right = x + box.width / 2, top = y + box.offsetY - box.height / 2, bottom = y + box.offsetY + box.height / 2; return world.walls.some(w => overlapsRect(left, right, top, bottom, w)) || world.objects.some(o => overlapsRect(left, right, top, bottom, o)) || world.blockers.some(b => overlapsRect(left, right, top, bottom, b)); }
   function collides(x, y) { return collidesForEntity(x, y, player.collision); }
   function findNearestWaypoint() {
     let bestIdx = 0, bestDist = Infinity;
@@ -393,10 +518,27 @@
     });
     return bestIdx;
   }
+  function updateBlockers(delta) {
+    world.blockers.forEach(b => {
+      const dist = Math.hypot(b.endX - b.startX, b.endY - b.startY) || 1;
+      b.progress += (b.speed / dist) * delta * b.dir;
+      if (b.progress >= 1) { b.progress = 1; b.dir = -1; }
+      else if (b.progress <= 0) { b.progress = 0; b.dir = 1; }
+      b.x = b.startX + (b.endX - b.startX) * b.progress;
+      b.y = b.startY + (b.endY - b.startY) * b.progress;
+    });
+  }
   function updateCreature(delta) {
     if (creature.alertCooldown > 0) creature.alertCooldown = Math.max(0, creature.alertCooldown - delta);
     const distToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
-    const loseRange = creature.detected ? creature.detectionRange * 1.35 : creature.detectionRange;
+    if (!player.hiding && distToPlayer < 26) {
+      playCreatureSound('growl');
+      gameOver('GAME OVER', 'The creature caught you in the dark.');
+      return;
+    }
+    const noiseBonus = player.animationState === 'running' ? 45 : 0;
+    const effectiveRange = creature.detectionRange + noiseBonus;
+    const loseRange = creature.detected ? effectiveRange * 1.35 : effectiveRange;
     const playerDetected = !player.hiding && distToPlayer <= loseRange;
 
     if (playerDetected && !creature.detected) {
@@ -409,7 +551,7 @@
     } else if (!playerDetected && creature.detected) {
       creature.detected = false;
       creature.waypointIndex = findNearestWaypoint();
-      creature.pauseTimer = 0.4;
+      creature.pauseTimer = 0.35;
       statusText.textContent = 'SIGNAL ACTIVE';
     }
 
@@ -417,7 +559,7 @@
     if (playerDetected) {
       targetX = player.x;
       targetY = player.y;
-      moveSpeed = creature.chaseSpeed;
+      moveSpeed = distToPlayer < 110 ? creature.chaseSpeed * 1.1 : creature.chaseSpeed;
       creature.pauseTimer = 0;
     } else {
       if (creature.pauseTimer > 0) {
@@ -435,7 +577,7 @@
         if (creature.waypointIndex === creature.waypoints.length - 1) creature.patrolDir = -1;
         else if (creature.waypointIndex === 0) creature.patrolDir = 1;
         creature.waypointIndex += creature.patrolDir;
-        creature.pauseTimer = 0.6;
+        creature.pauseTimer = currentLevel === 2 ? 0.35 : 0.6;
         creature.stuckTimer = 0;
         return;
       }
@@ -446,9 +588,19 @@
     const dist = Math.hypot(dx, dy) || 1;
     const stepX = (dx / dist) * moveSpeed * delta;
     const stepY = (dy / dist) * moveSpeed * delta;
-    let moved = false;
-    if (!collidesForEntity(creature.x + stepX, creature.y, creature.collision)) { creature.x += stepX; moved = true; }
-    if (!collidesForEntity(creature.x, creature.y + stepY, creature.collision)) { creature.y += stepY; moved = true; }
+    let movedX = false, movedY = false;
+    if (!collidesForEntity(creature.x + stepX, creature.y, creature.collision)) { creature.x += stepX; movedX = true; }
+    if (!collidesForEntity(creature.x, creature.y + stepY, creature.collision)) { creature.y += stepY; movedY = true; }
+
+    // Navigate around obstacles if one axis is blocked
+    if (movedX && !movedY) {
+      const slide = (dy >= 0 ? 1 : -1) * moveSpeed * 0.45 * delta;
+      if (!collidesForEntity(creature.x, creature.y + slide, creature.collision)) creature.y += slide;
+    } else if (!movedX && movedY) {
+      const slide = (dx >= 0 ? 1 : -1) * moveSpeed * 0.45 * delta;
+      if (!collidesForEntity(creature.x + slide, creature.y, creature.collision)) creature.x += slide;
+    }
+    const moved = movedX || movedY;
 
     // Prevent getting stuck: if no meaningful progress, advance to next waypoint
     if (Math.hypot(creature.x - creature.lastX, creature.y - creature.lastY) < 0.4) {
@@ -481,6 +633,15 @@
   function update(delta) {
     if (paused || completed) return;
     elapsed += delta;
+    if (timeLimit > 0) {
+      remainingTime -= delta;
+      if (remainingTime <= 0) {
+        remainingTime = 0;
+        updateScoreAndTimerHud();
+        timeExpired();
+        return;
+      }
+    }
     if (!player.hiding) {
       let dx = 0, dy = 0;
       if (keys.has('a') || keys.has('arrowleft')) dx--;
@@ -508,9 +669,12 @@
       if (key.collected) return;
       if (Math.hypot(player.x - key.x, player.y - key.y) < player.radius + 16) {
         key.collected = true;
+        score += 100;
         world.keyAnimations.push({ x: key.x, y: key.y, timer: 0, duration: 0.6 });
         statusText.textContent = 'KEY COLLECTED';
+        playSound('key');
         updateKeysHud();
+        updateScoreAndTimerHud();
       }
     });
 
@@ -520,7 +684,9 @@
       return anim.timer < anim.duration;
     });
 
+    updateBlockers(delta);
     updateCreature(delta);
+    updateScoreAndTimerHud();
     if (doorMessageTimer > 0) doorMessageTimer = Math.max(0, doorMessageTimer - delta);
     const touchingExit = player.x + player.radius > world.exit.x && player.x - player.radius < world.exit.x + world.exit.width && player.y > world.exit.y && player.y < world.exit.y + world.exit.height;
     if (touchingExit) {
@@ -535,8 +701,18 @@
       }
     }
   }
-  function finishGame() { completed = true; overlay.hidden = false; overlayTitle.textContent = 'LEVEL 1 COMPLETE'; overlayMessage.textContent = 'You unlocked the service door and escaped the basement.'; statusText.textContent = 'EXIT LOCATED'; objectiveText.textContent = 'Basement escaped'; }
-  function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawKeys(); drawExit(); drawCreature(); drawPlayer(); drawKeyAnimations(); drawVignette(); }
+  function finishGame() {
+    completed = true;
+    const escapeBonus = 500 + (timeLimit > 0 ? Math.round(remainingTime * 10) : 0);
+    score += escapeBonus;
+    updateScoreAndTimerHud();
+    overlay.hidden = false;
+    overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE`;
+    overlayMessage.textContent = `Escaped in ${formatTime(elapsed)} • Final Score: ${score} (+${escapeBonus} escape bonus)`;
+    statusText.textContent = 'EXIT LOCATED';
+    objectiveText.textContent = 'Basement escaped';
+  }
+  function render() { ctx.clearRect(0, 0, world.width, world.height); drawBasement(); drawBlockers(); drawKeys(); drawExit(); drawCreature(); drawPlayer(); drawKeyAnimations(); drawVignette(); }
   function drawBasement() {
     ctx.fillStyle = '#15191a';
     ctx.fillRect(0, 0, world.width, world.height);
@@ -655,6 +831,33 @@
         ctx.fillStyle = '#b84b45';
         ctx.beginPath(); ctx.arc(o.x + o.width - 18, o.y + 18, 5, 0, Math.PI * 2); ctx.fill();
       }
+    });
+  }
+  function drawBlockers() {
+    world.blockers.forEach(b => {
+      // Guide rail
+      ctx.save();
+      ctx.strokeStyle = '#2d3638';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(b.startX + b.width / 2, b.startY + b.height / 2);
+      ctx.lineTo(b.endX + b.width / 2, b.endY + b.height / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Mechanical blocker body
+      ctx.fillStyle = '#3b4244';
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+      ctx.strokeStyle = '#738287';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.width, b.height);
+
+      // Hazard accent stripe
+      ctx.fillStyle = '#b87b35';
+      ctx.fillRect(b.x + 6, b.y + 6, b.width - 12, 5);
+      ctx.fillRect(b.x + 6, b.y + b.height - 11, b.width - 12, 5);
+      ctx.restore();
     });
   }
   function drawKeys() {
@@ -826,8 +1029,8 @@
       ctx.restore();
     }
   }
-  function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); if (player.hiding) ctx.globalAlpha = 0.35; ctx.translate(player.x, player.y); ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle='rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0,0,120+Math.sin(elapsed*4)*4,0,Math.PI*2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle='#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillStyle='#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle='#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
-  function drawVignette() { const gradient=ctx.createRadialGradient(player.x,player.y,90,player.x,player.y,650); gradient.addColorStop(0,'rgba(0,0,0,0)'); gradient.addColorStop(1,'rgba(0,0,0,.78)'); ctx.fillStyle=gradient; ctx.fillRect(0,0,world.width,world.height); }
-  function gameLoop(timestamp) { const delta = Math.min((timestamp-lastTime)/1000 || 0, .05); lastTime=timestamp; update(delta); render(); requestAnimationFrame(gameLoop); }
+  function drawPlayer() { const bob = player.animationState === 'idle' ? Math.sin(elapsed * 2.5) * 1.2 : Math.sin(player.animationFrame * Math.PI / 2) * (player.animationState === 'running' ? 3 : 1.8); const step = player.animationState === 'idle' ? 0 : (player.animationFrame % 2 ? 1 : -1); ctx.save(); if (player.hiding) ctx.globalAlpha = 0.35; ctx.translate(player.x, player.y); ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.beginPath(); ctx.ellipse(0, 18, 18 + (player.animationState === 'running' ? 3 : 0), 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(221,208,166,.08)'; ctx.beginPath(); ctx.arc(0, 0, 120 + Math.sin(elapsed * 4) * 4, 0, Math.PI * 2); ctx.fill(); ctx.translate(0, bob); const facing = player.direction === 'left' ? -1 : 1; ctx.scale(facing, 1); ctx.fillStyle = '#191d1e'; ctx.beginPath(); ctx.ellipse(0, 4, 12, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#bdb69c'; ctx.beginPath(); ctx.arc(0, -12, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#262729'; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d7c59e'; ctx.fillRect(-14 + step, 1, 5, 15); ctx.fillRect(9 - step, 1, 5, 15); ctx.fillRect(-9 + step, 17, 7, 4); ctx.fillRect(2 - step, 17, 7, 4); ctx.fillStyle = '#1a1d1d'; ctx.fillRect(5, -13, 3, 3); ctx.restore(); }
+  function drawVignette() { const gradient = ctx.createRadialGradient(player.x, player.y, 90, player.x, player.y, 650); gradient.addColorStop(0, 'rgba(0,0,0,0)'); gradient.addColorStop(1, 'rgba(0,0,0,.78)'); ctx.fillStyle = gradient; ctx.fillRect(0, 0, world.width, world.height); }
+  function gameLoop(timestamp) { const delta = Math.min((timestamp - lastTime) / 1000 || 0, .05); lastTime = timestamp; update(delta); render(); requestAnimationFrame(gameLoop); }
   initialize();
 }());
